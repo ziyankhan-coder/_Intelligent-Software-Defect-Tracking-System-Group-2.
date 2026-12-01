@@ -76,3 +76,13 @@ class UserDetailSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'username', 'email', 'first_name', 'last_name', 'role', 'role_display', 'department', 'date_joined')
         read_only_fields = ('id', 'role', 'date_joined')
+
+
+class UserRoleUpdateSerializer(serializers.ModelSerializer):
+    """Admin-only serializer for updating a user's platform RBAC role."""
+    role_display = serializers.CharField(source='get_role_display', read_only=True)
+
+    class Meta:
+        model = User
+        fields = ('id', 'username', 'role', 'role_display')
+        read_only_fields = ('id', 'username', 'role_display')

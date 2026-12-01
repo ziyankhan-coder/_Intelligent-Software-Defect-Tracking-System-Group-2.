@@ -4,8 +4,11 @@ Handles validation and serialization for Issue CRUD operations.
 """
 
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from django.contrib.auth import get_user_model
+from apps.collab.models import ProjectMembershipRole
 from .models import Issue, IssueStatus, IssueSeverity, IssuePriority, IssueType
+from .permissions import get_project_membership_role, is_admin_or_manager
 from apps.users.serializers import UserDetailSerializer
 
 User = get_user_model()
@@ -80,13 +83,22 @@ class IssueCreateSerializer(serializers.ModelSerializer):
             'project', 'assignee'
         )
 
+    def validate_title(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Issue title cannot be empty or whitespace.")
+        return cleaned
+
     def validate_project(self, value):
-        """Ensure the user has access to the project."""
+        """Ensure the user has access to the project and is not a read-only observer."""
         user = self.context['request'].user
-        if user.is_staff or user.role in ['ADMIN', 'MANAGER']:
+        if is_admin_or_manager(user):
             return value
-        if not value.members.filter(id=user.id).exists():
+        membership_role = get_project_membership_role(user, value)
+        if membership_role is None:
             raise serializers.ValidationError("You are not a member of this project.")
+        if membership_role == ProjectMembershipRole.VIEWER:
+            raise PermissionDenied("Project observers (VIEWER) cannot create issues.")
         return value
 
     def validate(self, attrs):
@@ -116,6 +128,12 @@ class IssueUpdateSerializer(serializers.ModelSerializer):
             'module', 'tags', 'environment',
             'assignee', 'is_duplicate', 'duplicate_of'
         )
+
+    def validate_title(self, value):
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Issue title cannot be empty or whitespace.")
+        return cleaned
 
     def validate(self, attrs):
         assignee = attrs.get('assignee')

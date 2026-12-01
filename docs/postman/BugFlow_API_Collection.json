@@ -132,6 +132,25 @@
 							"path": ["auth", "users", ""]
 						}
 					}
+				},
+				{
+					"name": "6. Update User Role (Admin Only)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{"key": "Content-Type", "value": "application/json"},
+							{"key": "Authorization", "value": "Bearer {{access_token}}"}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role\": \"QA\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/auth/users/2/role/",
+							"host": ["{{base_url}}"],
+							"path": ["auth", "users", "2", "role", ""]
+						}
+					}
 				}
 			]
 		},
