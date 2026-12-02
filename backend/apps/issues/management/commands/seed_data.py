@@ -159,6 +159,10 @@ class Command(BaseCommand):
 
     def _flush(self):
         keys = [p['key'] for p in PROJECTS]
+        # Audit rows keep history after an issue is deleted (SET_NULL), so clear
+        # the seed issues' rows first or every re-seed leaves orphans behind.
+        from apps.collab.models import AuditLog
+        AuditLog.objects.filter(issue__project__key__in=keys).delete()
         Issue.objects.filter(project__key__in=keys).delete()
         Project.objects.filter(key__in=keys).delete()
         User.objects.filter(username__in=[u[0] for u in USERS]).delete()
