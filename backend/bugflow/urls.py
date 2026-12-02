@@ -48,6 +48,9 @@ urlpatterns = [
     # Projects & Collaboration (Nandhini - Week 1)
     path('api/v1/projects/', include('apps.collab.urls')),
 
+    # Comments, attachments, history, merge, notifications, releases (Nandhini - Weeks 3-4)
+    path('api/v1/', include('apps.collab.api_urls')),
+
     # AI Triage (Sreevarshini - AI & Smart Logic)
     path('api/v1/ai/', include('apps.ai_triage.urls')),
 ]
