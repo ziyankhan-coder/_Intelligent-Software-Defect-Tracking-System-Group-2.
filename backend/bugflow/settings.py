@@ -139,6 +139,19 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 10,
 }
 
+# AI TF-IDF vectors use Django's configured cache backend. This defaults to
+# process-local memory for development and can be switched to Redis later.
+CACHES = {
+    'default': {
+        'BACKEND': os.getenv(
+            'DJANGO_CACHE_BACKEND',
+            'django.core.cache.backends.locmem.LocMemCache',
+        ),
+        'LOCATION': os.getenv('DJANGO_CACHE_LOCATION', 'bugflow-ai-cache'),
+        'TIMEOUT': 300,
+    }
+}
+
 # SimpleJWT Configuration
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),

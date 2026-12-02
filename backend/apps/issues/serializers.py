@@ -91,7 +91,42 @@ class IssueCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data['reporter'] = self.context['request'].user
-        return super().create(validated_data)
+
+        title = validated_data.get('title', '')
+        description = validated_data.get('description', '')
+        project = validated_data.get('project')
+        module_name = validated_data.get('module', '')
+
+        from apps.ai_triage.services import triage_issue
+
+        ai_result = triage_issue(
+            title=title,
+            description=description,
+            project_id=project.id if project else None,
+            module_name=module_name,
+            reproduction_steps=validated_data.get('reproduction_steps', ''),
+        )
+
+        if not validated_data.get('severity') or validated_data.get('severity') == IssueSeverity.MEDIUM:
+            validated_data['severity'] = ai_result['severity']
+        if not validated_data.get('priority') or validated_data.get('priority') == IssuePriority.MEDIUM:
+            validated_data['priority'] = ai_result['priority']['priority']
+        if not validated_data.get('module'):
+            validated_data['module'] = ai_result['category'] if ai_result['category'] != 'Unknown' else ''
+        if not validated_data.get('tags'):
+            tags = ai_result['category']
+            validated_data['tags'] = '' if tags == 'Unknown' else tags
+
+        instance = super().create(validated_data)
+        instance._ai_triage = ai_result
+        return instance
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        ai_result = getattr(instance, '_ai_triage', None)
+        if ai_result is not None:
+            data['ai_triage'] = ai_result
+        return data
 
 
 class IssueUpdateSerializer(serializers.ModelSerializer):
