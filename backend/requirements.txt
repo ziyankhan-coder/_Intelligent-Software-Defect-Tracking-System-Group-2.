@@ -15,3 +15,6 @@ numpy>=1.26.0
 # Testing & Quality (for Naren & Nandhini)
 pytest>=8.0.0
 pytest-django>=4.8.0
+celery>=5.3.0
+redis>=5.0.0
+locust>=2.24.0
