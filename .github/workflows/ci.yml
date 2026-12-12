@@ -27,6 +27,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Download NLTK stopwords for test suite
+        run: python -c "import nltk; nltk.download('stopwords', quiet=True)"
+
       - name: Run Django checks and pytest suite
         env:
           SECRET_KEY: ci-test-secret-key
