@@ -8,12 +8,33 @@ from nltk.stem import WordNetLemmatizer
 # Preserve important negation words
 NEGATION_WORDS = {"not", "no", "nor"}
 
-# Load stopwords
-stop_words = set(stopwords.words("english"))
-stop_words = stop_words - NEGATION_WORDS
+_FALLBACK_STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
+    "he", "in", "is", "it", "its", "of", "on", "that", "the", "to", "was",
+    "were", "will", "with", "this", "when", "where", "which", "who", "whom",
+}
+
+
+def _load_stopwords():
+    try:
+        words = set(stopwords.words("english"))
+    except LookupError:
+        words = set(_FALLBACK_STOPWORDS)
+    return words - NEGATION_WORDS
+
+
+# Load stopwords safely without breaking startup if NLTK corpora are missing
+stop_words = _load_stopwords()
 
 # Initialize lemmatizer
 lemmatizer = WordNetLemmatizer()
+
+
+def _safe_lemmatize(word):
+    try:
+        return lemmatizer.lemmatize(word)
+    except LookupError:
+        return word
 
 
 def preprocess_text(text):
@@ -37,7 +58,7 @@ def preprocess_text(text):
 
         if word not in stop_words:
 
-            cleaned_word = lemmatizer.lemmatize(word)
+            cleaned_word = _safe_lemmatize(word)
 
             cleaned_tokens.append(cleaned_word)
 

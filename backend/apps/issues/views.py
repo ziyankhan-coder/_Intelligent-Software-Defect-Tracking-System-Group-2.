@@ -1,12 +1,16 @@
 """
-Issue Views - Week 1 & Week 2 (Ziyan, Backend Lead)
-API endpoints for Issue CRUD operations, RBAC enforcement, and Dashboard Summary counts.
+Issue Views - Weeks 1–3 (Ziyan, Backend Lead)
+API endpoints for Issue CRUD, RBAC enforcement, Dashboard Summary,
+Workflow State Machine transitions, Assignment, Reassignment, and Escalation.
 """
 
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from apps.collab.models import ProjectMembershipRole
 from .listing import (
     IssueExtraFilterBackend,
     IssueOrderingFilter,
@@ -14,13 +18,40 @@ from .listing import (
     IssueSearchFilter,
 )
 from .models import Issue, IssuePriority, IssueStatus
-from .permissions import IssueRBACPermission, is_admin_or_manager
+from .permissions import (
+    IssueRBACPermission,
+    get_project_membership_role,
+    is_admin_or_manager,
+)
 from .serializers import (
-    IssueListSerializer,
-    IssueDetailSerializer,
+    IssueAssignmentSerializer,
     IssueCreateSerializer,
+    IssueDetailSerializer,
+    IssueEscalationSerializer,
+    IssueListSerializer,
+    IssueTransitionSerializer,
     IssueUpdateSerializer,
 )
+
+
+def _visible_issue_queryset(user):
+    """Return issues visible to user (all for Admin/Manager, member projects otherwise)."""
+    queryset = Issue.objects.select_related('project', 'reporter', 'assignee', 'duplicate_of')
+    if not is_admin_or_manager(user):
+        queryset = queryset.filter(project__members=user)
+    return queryset
+
+
+def _can_modify_assignment(user, issue):
+    """Check whether user may assign/reassign an issue (Admins, Managers, Leads, QA, or owner/reporter)."""
+    if is_admin_or_manager(user):
+        return True
+    role = get_project_membership_role(user, issue.project)
+    if role is None or role == ProjectMembershipRole.VIEWER:
+        return False
+    if getattr(user, 'role', '') == 'QA' or role == ProjectMembershipRole.LEAD:
+        return True
+    return issue.reporter_id == user.id or issue.assignee_id == user.id or issue.assignee_id is None
 
 
 class IssueListCreateView(generics.ListCreateAPIView):
@@ -91,12 +122,7 @@ class IssueDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IssueRBACPermission]
 
     def get_queryset(self):
-        user = self.request.user
-        queryset = Issue.objects.select_related('project', 'reporter', 'assignee', 'duplicate_of')
-        # Restrict issue details to projects the user is a member of
-        if not is_admin_or_manager(user):
-            queryset = queryset.filter(project__members=user)
-        return queryset
+        return _visible_issue_queryset(self.request.user)
 
     def get_serializer_class(self):
         if self.request.method in ['PUT', 'PATCH']:
@@ -183,3 +209,183 @@ class IssueSummaryView(APIView):
                 'reopened': reopened,
             }
         })
+
+
+class IssueTransitionView(APIView):
+    """
+    POST/PATCH /api/v1/bugs/<id>/transition/
+    Explicitly transition an issue through the strict Workflow State Machine.
+    """
+    permission_classes = [IssueRBACPermission]
+
+    def _handle_transition(self, request, pk):
+        issue = get_object_or_404(_visible_issue_queryset(request.user), pk=pk)
+        self.check_object_permissions(request, issue)
+
+        serializer = IssueTransitionSerializer(data=request.data, context={'issue': issue})
+        serializer.is_valid(raise_exception=True)
+
+        previous_status = issue.status
+        target_status = serializer.validated_data['status']
+        issue.transition_to(target_status)
+
+        return Response({
+            'message': f'Issue transitioned from {previous_status} to {target_status}.',
+            'previous_status': previous_status,
+            'status': issue.status,
+            'issue': IssueDetailSerializer(issue).data,
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request, pk):
+        return self._handle_transition(request, pk)
+
+    def patch(self, request, pk):
+        return self._handle_transition(request, pk)
+
+
+class BaseIssueAssignmentView(APIView):
+    """Shared handler for Issue Assignment & Reassignment validating project membership."""
+    permission_classes = [permissions.IsAuthenticated]
+    require_existing_assignee = False
+    allow_unassign = True
+
+    def _handle_assignment(self, request, pk):
+        issue = get_object_or_404(_visible_issue_queryset(request.user), pk=pk)
+
+        if not _can_modify_assignment(request.user, issue):
+            raise PermissionDenied("You do not have permission to assign or reassign this issue.")
+
+        serializer = IssueAssignmentSerializer(
+            data=request.data,
+            context={
+                'issue': issue,
+                'require_existing_assignee': self.require_existing_assignee,
+                'allow_unassign': self.allow_unassign,
+            },
+        )
+        serializer.is_valid(raise_exception=True)
+
+        previous_assignee = issue.assignee
+        target_user = serializer.validated_data['target_user']
+        reason = serializer.validated_data.get('reason', '')
+
+        issue.assignee = target_user
+        issue.save()
+
+        action_word = 'reassigned' if self.require_existing_assignee else (
+            'assigned' if target_user else 'unassigned'
+        )
+        return Response({
+            'message': f'Issue {action_word} successfully.',
+            'previous_assignee': previous_assignee.id if previous_assignee else None,
+            'previous_assignee_username': previous_assignee.username if previous_assignee else None,
+            'assignee': target_user.id if target_user else None,
+            'assignee_username': target_user.username if target_user else None,
+            'reason': reason,
+            'issue': IssueDetailSerializer(issue).data,
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request, pk):
+        return self._handle_assignment(request, pk)
+
+    def patch(self, request, pk):
+        return self._handle_assignment(request, pk)
+
+
+class IssueAssignView(BaseIssueAssignmentView):
+    """POST/PATCH /api/v1/bugs/<id>/assign/ — Assign (or unassign) a project member."""
+    require_existing_assignee = False
+    allow_unassign = True
+
+
+class IssueReassignView(BaseIssueAssignmentView):
+    """POST/PATCH /api/v1/bugs/<id>/reassign/ — Reassign an already-assigned issue."""
+    require_existing_assignee = True
+    allow_unassign = False
+
+
+class IssueEscalateView(APIView):
+    """
+    POST/PATCH /api/v1/bugs/<id>/escalate/
+    Escalate an issue's priority/severity and optionally route it to a Project Lead or member.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _handle_escalate(self, request, pk):
+        issue = get_object_or_404(_visible_issue_queryset(request.user), pk=pk)
+
+        if not is_admin_or_manager(request.user):
+            role = get_project_membership_role(request.user, issue.project)
+            if role is None or role == ProjectMembershipRole.VIEWER:
+                raise PermissionDenied("Project observers (VIEWER) cannot escalate issues.")
+
+        serializer = IssueEscalationSerializer(data=request.data, context={'issue': issue})
+        serializer.is_valid(raise_exception=True)
+
+        previous_priority = issue.priority
+        previous_severity = issue.severity
+        previous_assignee = issue.assignee
+
+        issue.priority = serializer.validated_data['resolved_priority']
+        if 'severity' in serializer.validated_data:
+            issue.severity = serializer.validated_data['severity']
+
+        target_user = serializer.validated_data.get('target_user')
+        if target_user is None and serializer.validated_data.get('escalate_to_lead'):
+            lead_membership = (
+                issue.project.memberships
+                .filter(role=ProjectMembershipRole.LEAD, user__is_active=True)
+                .select_related('user')
+                .first()
+            )
+            if lead_membership:
+                target_user = lead_membership.user
+
+        if target_user is not None:
+            issue.assignee = target_user
+
+        issue.save()
+
+        # Notify project leads/managers about the escalation
+        reason = serializer.validated_data.get('reason', '')
+        try:
+            from apps.collab.models import NotificationType
+            from apps.collab.notifications import notify_users
+
+            lead_users = [
+                m.user for m in issue.project.memberships
+                .filter(role=ProjectMembershipRole.LEAD, user__is_active=True)
+                .select_related('user')
+            ]
+            msg = f"Escalated {issue.project.key}-{issue.pk} to {issue.priority}"
+            if reason:
+                msg = f"{msg}: {reason}"
+            notify_users(
+                lead_users,
+                msg,
+                NotificationType.STATUS_CHANGED,
+                issue=issue,
+                actor=request.user,
+            )
+        except Exception:
+            pass
+
+        return Response({
+            'message': 'Issue escalated successfully.',
+            'escalation': {
+                'previous_priority': previous_priority,
+                'new_priority': issue.priority,
+                'previous_severity': previous_severity,
+                'new_severity': issue.severity,
+                'previous_assignee': previous_assignee.id if previous_assignee else None,
+                'new_assignee': issue.assignee_id,
+                'reason': reason,
+            },
+            'issue': IssueDetailSerializer(issue).data,
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request, pk):
+        return self._handle_escalate(request, pk)
+
+    def patch(self, request, pk):
+        return self._handle_escalate(request, pk)
