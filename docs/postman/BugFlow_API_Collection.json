@@ -747,11 +747,13 @@
 							"raw": "{\n  \"body\": \"Edited text\"\n}"
 						},
 						"url": {
-							"raw": "{{base_url}}/comments/1/",
+							"raw": "{{base_url}}/bugs/{{issue_id}}/comments/1/",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
+								"bugs",
+								"{{issue_id}}",
 								"comments",
 								"1",
 								""
@@ -770,11 +772,13 @@
 							}
 						],
 						"url": {
-							"raw": "{{base_url}}/comments/1/",
+							"raw": "{{base_url}}/bugs/{{issue_id}}/comments/1/",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
+								"bugs",
+								"{{issue_id}}",
 								"comments",
 								"1",
 								""
@@ -852,11 +856,13 @@
 							}
 						],
 						"url": {
-							"raw": "{{base_url}}/attachments/1/download/",
+							"raw": "{{base_url}}/bugs/{{issue_id}}/attachments/1/download/",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
+								"bugs",
+								"{{issue_id}}",
 								"attachments",
 								"1",
 								"download",
@@ -876,11 +882,13 @@
 							}
 						],
 						"url": {
-							"raw": "{{base_url}}/attachments/1/",
+							"raw": "{{base_url}}/bugs/{{issue_id}}/attachments/1/",
 							"host": [
 								"{{base_url}}"
 							],
 							"path": [
+								"bugs",
+								"{{issue_id}}",
 								"attachments",
 								"1",
 								""
@@ -1346,6 +1354,173 @@
 								""
 							]
 						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Milestone 3: Exports, Quality Report, Release Readiness (Nandhini)",
+			"item": [
+				{
+					"name": "Export issues to CSV (streaming)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/analytics/export/csv/?project=1&status=OPEN",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"analytics",
+								"export",
+								"csv",
+								""
+							],
+							"query": [
+								{
+									"key": "project",
+									"value": "1"
+								},
+								{
+									"key": "status",
+									"value": "OPEN"
+								}
+							]
+						},
+						"description": "Downloads a .csv. Filters: project, status, severity, priority, type, assignee, reporter, module, created_after, created_before, unassigned, is_duplicate. Bad values return 400; a project you are not in returns 404."
+					}
+				},
+				{
+					"name": "Export project summary CSV",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/analytics/export/csv/?report=summary",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"analytics",
+								"export",
+								"csv",
+								""
+							],
+							"query": [
+								{
+									"key": "report",
+									"value": "summary"
+								}
+							]
+						},
+						"description": "One row per project: totals, open/closed, fix rate %, severity and status counts."
+					}
+				},
+				{
+					"name": "Project Quality Report (PDF)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/analytics/report/pdf/?project=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"analytics",
+								"report",
+								"pdf",
+								""
+							],
+							"query": [
+								{
+									"key": "project",
+									"value": "1"
+								}
+							]
+						},
+						"description": "PDF with KPIs, severity chart, status table, team fix rates and open critical bugs. Omit project for everything you can access."
+					}
+				},
+				{
+					"name": "Release Readiness Scorecard",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/releases/1/readiness/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"releases",
+								"1",
+								"readiness",
+								""
+							]
+						},
+						"description": "verdict READY / AT_RISK / NOT_READY, score 0-100, QA pass rate, open critical, checks list. sprint_completion is null until sprints_app is implemented."
+					}
+				},
+				{
+					"name": "GitHub webhook (PENDING: Naren's receiver is not routed on main yet)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							},
+							{
+								"key": "X-Hub-Signature-256",
+								"value": "sha256={{webhook_signature}}"
+							},
+							{
+								"key": "X-GitHub-Event",
+								"value": "push"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ref\": \"refs/heads/main\",\n  \"commits\": [\n    {\n      \"id\": \"abc123\",\n      \"message\": \"Fixes #B-102 login crash\"\n    }\n  ]\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/webhooks/github/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"webhooks",
+								"github",
+								""
+							]
+						},
+						"description": "Planned endpoint from the Week 5 plan. Needs the X-Hub-Signature-256 header (HMAC SHA-256 of the body with the shared secret). Will return 404 until the receiver is merged and routed."
 					}
 				}
 			]
