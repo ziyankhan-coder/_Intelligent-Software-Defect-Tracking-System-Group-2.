@@ -139,17 +139,38 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 10,
 }
 
-# AI TF-IDF vectors use Django's configured cache backend. This defaults to
-# process-local memory for development and can be switched to Redis later.
+# AI vector indexes use local memory by default and Redis when REDIS_URL is configured.
+REDIS_URL = os.getenv('REDIS_URL', '').strip()
 CACHES = {
     'default': {
         'BACKEND': os.getenv(
             'DJANGO_CACHE_BACKEND',
-            'django.core.cache.backends.locmem.LocMemCache',
+            'django.core.cache.backends.redis.RedisCache'
+            if REDIS_URL
+            else 'django.core.cache.backends.locmem.LocMemCache',
         ),
-        'LOCATION': os.getenv('DJANGO_CACHE_LOCATION', 'bugflow-ai-cache'),
+        'LOCATION': os.getenv(
+            'DJANGO_CACHE_LOCATION',
+            REDIS_URL or 'bugflow-ai-triage',
+        ),
         'TIMEOUT': 300,
     }
+}
+
+CELERY_BROKER_URL = os.getenv(
+    'CELERY_BROKER_URL',
+    REDIS_URL or 'redis://127.0.0.1:6379/0',
+)
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    'reindex-ai-triage-vectors-every-six-hours': {
+        'task': 'apps.ai_triage.reindex_project_tfidf_indexes',
+        'schedule': timedelta(hours=6),
+    },
 }
 
 # SimpleJWT Configuration
