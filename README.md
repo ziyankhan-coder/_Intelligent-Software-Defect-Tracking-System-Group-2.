@@ -23,11 +23,16 @@ python manage.py runserver 8000
 | `GET` | `/api/v1/auth/me/` | Get authenticated user profile |
 | `GET` | `/api/v1/auth/users/` | List users (supports `?role=` and `?department=` filters) |
 | `PATCH` | `/api/v1/auth/users/<id>/role/` | Update user role (Admin only) |
-| `GET/POST` | `/api/v1/bugs/` | List/Create issues (pagination, sorting, search & filters) |
-| `GET/PATCH/DELETE` | `/api/v1/bugs/<id>/` | Issue detail/update/delete (RBAC enforced) |
+| `GET/POST` | `/api/v1/bugs/` | List/Create issues (with AI auto-classification hook, filters & search) |
+| `GET/PATCH/DELETE` | `/api/v1/bugs/<id>/` | Issue detail/update/delete (RBAC + strict state machine enforced) |
+| `POST/PATCH` | `/api/v1/bugs/<id>/transition/` | Transition issue status along strict workflow state machine |
+| `POST/PATCH` | `/api/v1/bugs/<id>/assign/` | Assign issue to a validated project member |
+| `POST/PATCH` | `/api/v1/bugs/<id>/reassign/` | Reassign issue to another project member |
+| `POST/PATCH` | `/api/v1/bugs/<id>/escalate/` | Escalate issue priority/severity and notify project leads |
 | `GET` | `/api/v1/bugs/summary/` | Dashboard counts (status, severity, priority, unassigned) |
 | `GET/POST` | `/api/v1/projects/` | List/Create projects |
-| `POST` | `/api/v1/ai/analyze-draft/` | AI triage category & severity prediction |
+| `POST` | `/api/v1/ai/analyze-draft/` | AI triage category, severity, priority & developer suggestion |
+| `GET` | `/api/v1/ai/duplicates/` | TF-IDF + Cosine Similarity duplicate bug search |
 
 ## 🔑 Authentication
 
@@ -65,5 +70,7 @@ curl http://127.0.0.1:8000/api/v1/bugs/ \
 - [x] JWT authentication (login, register, token refresh)
 - [x] Issue and project REST APIs (CRUD, filters, search, pagination, summary)
 - [x] Role-based access control (RBAC) across Admin, Manager, Developer, QA & Viewer
-- [x] Initial AI triage rule-based draft analyzer
-- [ ] Workflow state machine, sprints, analytics, full AI duplicate detection
+- [x] Strict Workflow State Machine (`Open → Triaged → In Progress → Code Review → QA Testing → Closed`)
+- [x] Issue Assignment, Reassignment, and Escalation endpoints + Collaboration/Audit/Notifications
+- [x] AI triage draft analysis, TF-IDF duplicate detection, and issue creation auto-classification hook
+- [ ] Sprint planning (`sprints_app`), analytics dashboards (`analytics_app`), and final load/UAT optimization

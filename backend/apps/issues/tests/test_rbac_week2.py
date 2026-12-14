@@ -97,8 +97,8 @@ class TestWeek2IssueRBAC:
             project=project, user=peer_dev, role=ProjectMembershipRole.DEVELOPER
         )
 
-        own_assigned = make_issue(project, title='Mine', assignee=dev)
-        peer_assigned = make_issue(project, title='Peers', assignee=peer_dev)
+        own_assigned = make_issue(project, title='Mine', status='TRIAGED', assignee=dev)
+        peer_assigned = make_issue(project, title='Peers', status='TRIAGED', assignee=peer_dev)
 
         assert auth(dev).patch(
             f'{BUGS}{own_assigned.pk}/', {'status': 'IN_PROGRESS'}, format='json'

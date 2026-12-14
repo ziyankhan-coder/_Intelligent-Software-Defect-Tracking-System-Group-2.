@@ -11,6 +11,7 @@ Implements the central Issue/Bug model with:
 
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 
 
 class IssueSeverity(models.TextChoices):
@@ -169,3 +170,45 @@ class Issue(models.Model):
         if not self.tags:
             return []
         return [tag.strip() for tag in self.tags.split(',') if tag.strip()]
+
+    def clean(self):
+        super().clean()
+        if self.pk is not None and not self._state.adding:
+            from .workflow import validate_transition
+            old_status = (
+                Issue.objects.filter(pk=self.pk)
+                .values_list('status', flat=True)
+                .first()
+            )
+            if old_status and old_status != self.status:
+                validate_transition(old_status, self.status)
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get('update_fields')
+        if (
+            self.pk is not None
+            and not self._state.adding
+            and (update_fields is None or 'status' in update_fields)
+        ):
+            from .workflow import validate_transition
+            old_status = (
+                Issue.objects.filter(pk=self.pk)
+                .values_list('status', flat=True)
+                .first()
+            )
+            if old_status and old_status != self.status:
+                validate_transition(old_status, self.status)
+        super().save(*args, **kwargs)
+
+    def transition_to(self, new_status, save=True):
+        """Validate and transition this issue to new_status, managing resolved_at."""
+        from .workflow import validate_transition
+        validate_transition(self.status, new_status)
+        self.status = new_status
+        if new_status == IssueStatus.CLOSED and not self.resolved_at:
+            self.resolved_at = timezone.now()
+        elif new_status == IssueStatus.REOPENED and self.resolved_at:
+            self.resolved_at = None
+        if save:
+            self.save()
+        return self

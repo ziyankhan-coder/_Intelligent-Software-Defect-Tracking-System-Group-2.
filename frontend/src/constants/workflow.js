@@ -1,16 +1,13 @@
 export const WORKFLOW_TRANSITIONS = {
   OPEN: [
     { status: 'TRIAGED', label: 'Triage Issue', tone: 'sky' },
-    { status: 'IN_PROGRESS', label: 'Start Progress', tone: 'amber' },
   ],
   TRIAGED: [
     { status: 'IN_PROGRESS', label: 'Start Progress', tone: 'amber' },
-    { status: 'CODE_REVIEW', label: 'Send to Review', tone: 'purple' },
     { status: 'OPEN', label: 'Move to Open', tone: 'slate' },
   ],
   IN_PROGRESS: [
     { status: 'CODE_REVIEW', label: 'Send to Code Review', tone: 'purple' },
-    { status: 'QA_TESTING', label: 'Ready for QA', tone: 'cyan' },
     { status: 'TRIAGED', label: 'Return to Triaged', tone: 'slate' },
   ],
   CODE_REVIEW: [
@@ -26,10 +23,8 @@ export const WORKFLOW_TRANSITIONS = {
     { status: 'REOPENED', label: 'Reopen Issue', tone: 'rose' },
   ],
   REOPENED: [
-    { status: 'IN_PROGRESS', label: 'Start Progress', tone: 'amber' },
     { status: 'TRIAGED', label: 'Re-Triage', tone: 'sky' },
-    { status: 'QA_TESTING', label: 'Send to QA', tone: 'cyan' },
-    { status: 'CLOSED', label: 'Close Issue', tone: 'emerald', requiresNonDeveloper: true },
+    { status: 'IN_PROGRESS', label: 'Start Progress', tone: 'amber' },
   ],
 };
 

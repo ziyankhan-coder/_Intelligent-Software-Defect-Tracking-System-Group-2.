@@ -211,6 +211,37 @@ The following features are planned for subsequent development:
 - Release risk analysis.
 - Improved NLP-based classification and prediction accuracy.
 
+## 12. Duplicate Detection and Smart Assignment (Milestone 2)
+
+The module now provides TF-IDF cosine-similarity duplicate detection. Candidate
+issues are restricted to the selected project and exclude closed or merged issues.
+The default duplicate threshold is 70%, and the API returns the top three matches.
+
+`GET /api/v1/ai/duplicates/?project=<id>&title=<title>&description=<description>`
+
+The developer recommendation ranks project members with the developer role using:
+
+- `10 points` for each bug resolved in the requested module.
+- `-3 points` for each currently active assigned issue.
+
+The priority matrix combines:
+
+- Severity: 40 Critical, 30 High, 20 Medium, 10 Low/5 Trivial.
+- Business impact: 30 Critical, 20 High, 10 Medium, 0 Low.
+- Module criticality: 30 Critical, 20 High, 10 Medium, 0 Low.
+
+The resulting priority thresholds are:
+
+- `Urgent`: score >= 75
+- `High`: 55-74
+- `Medium`: 35-54
+- `Low`: below 35
+
+TF-IDF vectors are cached in Django's configured cache backend for five minutes.
+Issue create/update/delete signals advance the project cache generation so project
+data changes invalidate the cached corpus. Development uses the Django local-memory
+cache by default and can use Redis by configuring `DJANGO_CACHE_BACKEND`.
+
 ---
 
 **Module:** AI Triage & Smart Resolution  
