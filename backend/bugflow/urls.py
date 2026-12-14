@@ -10,6 +10,7 @@ from django.conf.urls.static import static
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 
 @api_view(['GET'])
@@ -53,6 +54,9 @@ urlpatterns = [
 
     # AI Triage (Sreevarshini - AI & Smart Logic)
     path('api/v1/ai/', include('apps.ai_triage.urls')),
+
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 ]
 
 # Serve media files in development

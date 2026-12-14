@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'corsheaders',
     'django_filters',
+    'drf_spectacular',      # <- new
 
     # BugFlow Modular Apps
     'apps.users.apps.UsersConfig',
@@ -139,6 +140,8 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
+
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 # AI TF-IDF vectors use Django's configured cache backend (defaults to local memory, switchable to Redis).
@@ -192,3 +195,9 @@ CELERY_RESULT_BACKEND = os.environ.get('CELERY_BROKER_URL', 'redis://localhost:6
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'BugFlow API',
+    'DESCRIPTION': 'Software Issue Tracking & Resolution Platform',
+    'VERSION': '1.0.0',
+}
