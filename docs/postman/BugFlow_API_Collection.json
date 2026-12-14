@@ -1,1472 +1,1880 @@
 {
-	"info": {
-		"_postman_id": "bugflow-api-collection-v1",
-		"name": "BugFlow API Collection (Week 1-2 Contract)",
-		"description": "API contract for BugFlow Issue Tracking Platform. Shared by Ziyan (Backend Lead) for Ramya (Frontend) and Nandhini (QA).",
-		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-	},
-	"variable": [
-		{
-			"key": "base_url",
-			"value": "http://127.0.0.1:8000/api/v1",
-			"type": "string"
-		},
-		{
-			"key": "issue_id",
-			"value": "1",
-			"type": "string"
-		},
-		{
-			"key": "access_token",
-			"value": "",
-			"type": "string"
-		},
-		{
-			"key": "refresh_token",
-			"value": "",
-			"type": "string"
-		}
-	],
-	"item": [
-		{
-			"name": "0. Health Check",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/",
-					"host": ["{{base_url}}"],
-					"path": [""]
-				}
-			}
-		},
-		{
-			"name": "Auth",
-			"item": [
-				{
-					"name": "1. Register User",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"username\": \"ramya\",\n  \"email\": \"ramya@bugflow.dev\",\n  \"password\": \"Ramya@2026\",\n  \"password_confirm\": \"Ramya@2026\",\n  \"first_name\": \"Ramya\",\n  \"last_name\": \"Frontend\",\n  \"role\": \"DEVELOPER\",\n  \"department\": \"Frontend UI\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/auth/register/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "register", ""]
-						}
-					}
-				},
-				{
-					"name": "2. Login (Get JWT)",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"exec": [
-									"var data = pm.response.json();",
-									"if(data.access) { pm.collectionVariables.set('access_token', data.access); }",
-									"if(data.refresh) { pm.collectionVariables.set('refresh_token', data.refresh); }"
-								],
-								"type": "text/javascript"
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"username\": \"ziyan\",\n  \"password\": \"BugFlow@2026\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/auth/login/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "login", ""]
-						}
-					}
-				},
-				{
-					"name": "3. Token Refresh",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/auth/token/refresh/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "token", "refresh", ""]
-						}
-					}
-				},
-				{
-					"name": "4. Get Current Profile (/me/)",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/auth/me/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "me", ""]
-						}
-					}
-				},
-				{
-					"name": "5. List All Users",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/auth/users/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "users", ""]
-						}
-					}
-				},
-				{
-					"name": "6. Update User Role (Admin Only)",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"role\": \"QA\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/auth/users/2/role/",
-							"host": ["{{base_url}}"],
-							"path": ["auth", "users", "2", "role", ""]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Projects",
-			"item": [
-				{
-					"name": "1. List Projects",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/projects/",
-							"host": ["{{base_url}}"],
-							"path": ["projects", ""]
-						}
-					}
-				},
-				{
-					"name": "2. Create Project",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"name\": \"BugFlow Platform\",\n  \"key\": \"BF\",\n  \"description\": \"Core issue tracker web platform\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/projects/",
-							"host": ["{{base_url}}"],
-							"path": ["projects", ""]
-						}
-					}
-				},
-				{
-					"name": "3. Assign Member to Project",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"user_id\": 2,\n  \"role\": \"DEVELOPER\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/projects/1/members/",
-							"host": ["{{base_url}}"],
-							"path": ["projects", "1", "members", ""]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Issues & Bugs",
-			"item": [
-				{
-					"name": "1. Bug Summary (Dashboard Cards)",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/summary/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "summary", ""]
-						}
-					}
-				},
-				{
-					"name": "2. List Issues (Filters & Search)",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?project=1&status=OPEN&search=crash",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", ""],
-							"query": [
-								{"key": "project", "value": "1"},
-								{"key": "status", "value": "OPEN"},
-								{"key": "search", "value": "crash"}
-							]
-						}
-					}
-				},
-				{
-					"name": "3. Create Issue (Bug Report Form)",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"title\": \"Login crash on malformed email\",\n  \"description\": \"500 Internal Server error when typing invalid email\",\n  \"reproduction_steps\": \"1. Visit /login\\n2. Type abc@@\\n3. Crash\",\n  \"issue_type\": \"BUG\",\n  \"severity\": \"CRITICAL\",\n  \"priority\": \"URGENT\",\n  \"module\": \"Authentication\",\n  \"tags\": \"auth,crash,login\",\n  \"environment\": \"Production / Chrome 120\",\n  \"project\": 1\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", ""]
-						}
-					}
-				},
-				{
-					"name": "4. Get Bug Details",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/1/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", ""]
-						}
-					}
-				},
-				{
-					"name": "5. Update Bug (Status/Assignee)",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"priority\": \"HIGH\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/1/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", ""]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Projects & Members (Nandhini)",
-			"item": [
-				{
-					"name": "Get Project Detail",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/projects/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"projects",
-								"1",
-								""
-							]
-						},
-						"description": "Members and Managers/Admins only; non-members get 404."
-					}
-				},
-				{
-					"name": "List Project Members",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/projects/1/members/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"projects",
-								"1",
-								"members",
-								""
-							]
-						},
-						"description": "Any project member (or Manager/Admin)."
-					}
-				},
-				{
-					"name": "Change Member Role (re-POST)",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							},
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/projects/1/members/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"projects",
-								"1",
-								"members",
-								""
-							]
-						},
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"user_id\": 2,\n  \"role\": \"QA\"\n}"
-						},
-						"description": "201 when newly added, 200 when an existing member role is updated."
-					}
-				},
-				{
-					"name": "Remove Member",
-					"request": {
-						"method": "DELETE",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"description": "Managers/Admins only. 400 if it would remove the only Project Lead.",
-						"url": {
-							"raw": "{{base_url}}/projects/1/members/2/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"projects",
-								"1",
-								"members",
-								"2",
-								""
-							]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Issue List: Paging, Sorting & Search (Nandhini)",
-			"item": [
-				{
-					"name": "Page 2, 25 per page",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?page=2&page_size=25",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "page",
-									"value": "2"
-								},
-								{
-									"key": "page_size",
-									"value": "25"
-								}
-							]
-						},
-						"description": "Default page size 10, max 100."
-					}
-				},
-				{
-					"name": "Most severe first",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?ordering=severity",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "ordering",
-									"value": "severity"
-								}
-							]
-						},
-						"description": "severity/priority/status sort by importance or workflow order. Use -severity for least severe first. Multi-field: ordering=severity,title"
-					}
-				},
-				{
-					"name": "Ticket lookup by key",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?search=BF-12",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "search",
-									"value": "BF-12"
-								}
-							]
-						},
-						"description": "Bare id (12) also works."
-					}
-				},
-				{
-					"name": "Search reporter/assignee/project",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?search=dev1",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "search",
-									"value": "dev1"
-								}
-							]
-						}
-					}
-				},
-				{
-					"name": "Filter: module + unassigned",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?module=API&unassigned=true",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "module",
-									"value": "API"
-								},
-								{
-									"key": "unassigned",
-									"value": "true"
-								}
-							]
-						}
-					}
-				},
-				{
-					"name": "Filter: date range",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?created_after=2026-11-01&created_before=2026-11-21",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "created_after",
-									"value": "2026-11-01"
-								},
-								{
-									"key": "created_before",
-									"value": "2026-11-21"
-								}
-							]
-						},
-						"description": "YYYY-MM-DD; invalid dates return 400."
-					}
-				},
-				{
-					"name": "Filter: duplicates only",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/?is_duplicate=true",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								""
-							],
-							"query": [
-								{
-									"key": "is_duplicate",
-									"value": "true"
-								}
-							]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Milestone 2: Collaboration, Audit, Notifications, Releases (Nandhini)",
-			"item": [
-				{
-					"name": "List comments",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"comments",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Add comment",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"body\": \"Reproduced on staging.\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"comments",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Reply to comment",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"body\": \"Thanks!\",\n  \"parent\": 1\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"comments",
-								""
-							]
-						},
-						"description": "One level of threading only."
-					}
-				},
-				{
-					"name": "Edit comment (author only)",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"body\": \"Edited text\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/comments/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"comments",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Delete comment",
-					"request": {
-						"method": "DELETE",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/comments/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"comments",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "List attachments",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/attachments/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"attachments",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Upload attachment",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"body": {
-							"mode": "formdata",
-							"formdata": [
-								{
-									"key": "file",
-									"type": "file",
-									"src": []
-								}
-							]
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/attachments/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"attachments",
-								""
-							]
-						},
-						"description": "Max 10 MB. Allowed: png jpg jpeg gif webp txt log pdf json csv md."
-					}
-				},
-				{
-					"name": "Download attachment",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/attachments/1/download/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"attachments",
-								"1",
-								"download",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Delete attachment",
-					"request": {
-						"method": "DELETE",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/attachments/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"attachments",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Issue audit history",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/history/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"history",
-								""
-							]
-						},
-						"description": "Read-only. Who changed which field, old and new value."
-					}
-				},
-				{
-					"name": "Merge: mark others as duplicates of this issue",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"duplicate_ids\": [\n    5,\n    9\n  ]\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/merge/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"merge",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Merge: mark this issue as duplicate of master",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"master_id\": 3\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/{{issue_id}}/merge/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"bugs",
-								"{{issue_id}}",
-								"merge",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "List notifications",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/notifications/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Unread notifications only",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/notifications/?unread=true",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								""
-							],
-							"query": [
-								{
-									"key": "unread",
-									"value": "true"
-								}
-							]
-						}
-					}
-				},
-				{
-					"name": "Unread count",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/notifications/unread-count/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								"unread-count",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Mark one read",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/notifications/1/mark-read/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								"1",
-								"mark-read",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Mark selected read",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"ids\": [\n    1,\n    2\n  ]\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/notifications/mark-read/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								"mark-read",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Mark all read",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/notifications/mark-read/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"notifications",
-								"mark-read",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "List releases",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/releases/?project=1&status=PLANNED",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								""
-							],
-							"query": [
-								{
-									"key": "project",
-									"value": "1"
-								},
-								{
-									"key": "status",
-									"value": "PLANNED"
-								}
-							]
-						}
-					}
-				},
-				{
-					"name": "Create release",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"project\": 1,\n  \"version\": \"v1.0\",\n  \"name\": \"First release\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/releases/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Release detail + progress",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/releases/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Publish release",
-					"request": {
-						"method": "PATCH",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"status\": \"RELEASED\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/releases/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Tag issues in release",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/json"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"issue_ids\": [\n    1,\n    2,\n    3\n  ]\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/releases/1/issues/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								"issues",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "List issues in release",
-					"request": {
-						"method": "GET",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/releases/1/issues/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								"issues",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Untag issue",
-					"request": {
-						"method": "DELETE",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/releases/1/issues/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								"issues",
-								"1",
-								""
-							]
-						}
-					}
-				},
-				{
-					"name": "Delete release",
-					"request": {
-						"method": "DELETE",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "Bearer {{access_token}}"
-							}
-						],
-						"url": {
-							"raw": "{{base_url}}/releases/1/",
-							"host": [
-								"{{base_url}}"
-							],
-							"path": [
-								"releases",
-								"1",
-								""
-							]
-						}
-					}
-				}
-			]
-		},
-		{
-			"name": "Week 3 - Workflow, Assignment, Escalation & AI",
-			"item": [
-				{
-					"name": "Transition Issue Status",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"status\": \"TRIAGED\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/1/transition/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", "transition", ""]
-						}
-					}
-				},
-				{
-					"name": "Assign Issue to Project Member",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"assignee\": 3,\n  \"reason\": \"Backend API specialist\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/1/assign/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", "assign", ""]
-						}
-					}
-				},
-				{
-					"name": "Reassign Issue to Another Member",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"assignee\": 4,\n  \"reason\": \"Rebalancing sprint workload\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/1/reassign/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", "reassign", ""]
-						}
-					}
-				},
-				{
-					"name": "Escalate Issue",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"priority\": \"URGENT\",\n  \"severity\": \"CRITICAL\",\n  \"escalate_to_lead\": true,\n  \"reason\": \"Blocking production release\"\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/bugs/1/escalate/",
-							"host": ["{{base_url}}"],
-							"path": ["bugs", "1", "escalate", ""]
-						}
-					}
-				},
-				{
-					"name": "AI Analyze Draft",
-					"request": {
-						"method": "POST",
-						"header": [
-							{"key": "Content-Type", "value": "application/json"},
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"title\": \"Database crash on save\",\n  \"description\": \"PostgreSQL table experiences data loss\",\n  \"project\": 1\n}"
-						},
-						"url": {
-							"raw": "{{base_url}}/ai/analyze-draft/",
-							"host": ["{{base_url}}"],
-							"path": ["ai", "analyze-draft", ""]
-						}
-					}
-				},
-				{
-					"name": "AI Duplicate Search",
-					"request": {
-						"method": "GET",
-						"header": [
-							{"key": "Authorization", "value": "Bearer {{access_token}}"}
-						],
-						"url": {
-							"raw": "{{base_url}}/ai/duplicates/?project=1&title=Database+crash",
-							"host": ["{{base_url}}"],
-							"path": ["ai", "duplicates", ""],
-							"query": [
-								{"key": "project", "value": "1"},
-								{"key": "title", "value": "Database crash"}
-							]
-						}
-					}
-				}
-			]
-		}
-	]
+    "info": {
+        "_postman_id": "bugflow-api-collection-v1",
+        "name": "BugFlow API Collection (Week 1-2 Contract)",
+        "description": "API contract for BugFlow Issue Tracking Platform. Shared by Ziyan (Backend Lead) for Ramya (Frontend) and Nandhini (QA).",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://127.0.0.1:8000/api/v1",
+            "type": "string"
+        },
+        {
+            "key": "issue_id",
+            "value": "1",
+            "type": "string"
+        },
+        {
+            "key": "access_token",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "refresh_token",
+            "value": "",
+            "type": "string"
+        }
+    ],
+    "item": [
+        {
+            "name": "0. Health Check",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{base_url}}/",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        ""
+                    ]
+                }
+            }
+        },
+        {
+            "name": "Auth",
+            "item": [
+                {
+                    "name": "1. Register User",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"username\": \"ramya\",\n  \"email\": \"ramya@bugflow.dev\",\n  \"password\": \"Ramya@2026\",\n  \"password_confirm\": \"Ramya@2026\",\n  \"first_name\": \"Ramya\",\n  \"last_name\": \"Frontend\",\n  \"role\": \"DEVELOPER\",\n  \"department\": \"Frontend UI\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/register/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "register",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "2. Login (Get JWT)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "var data = pm.response.json();",
+                                    "if(data.access) { pm.collectionVariables.set('access_token', data.access); }",
+                                    "if(data.refresh) { pm.collectionVariables.set('refresh_token', data.refresh); }"
+                                ],
+                                "type": "text/javascript"
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"username\": \"ziyan\",\n  \"password\": \"BugFlow@2026\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/login/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "login",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "3. Token Refresh",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/token/refresh/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "token",
+                                "refresh",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "4. Get Current Profile (/me/)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/me/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "me",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "5. List All Users",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/auth/users/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "users",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "6. Update User Role (Admin Only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"role\": \"QA\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/auth/users/2/role/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "users",
+                                "2",
+                                "role",
+                                ""
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Projects",
+            "item": [
+                {
+                    "name": "1. List Projects",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/projects/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "2. Create Project",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"BugFlow Platform\",\n  \"key\": \"BF\",\n  \"description\": \"Core issue tracker web platform\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/projects/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "3. Assign Member to Project",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"user_id\": 2,\n  \"role\": \"DEVELOPER\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/projects/1/members/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                "1",
+                                "members",
+                                ""
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Issues & Bugs",
+            "item": [
+                {
+                    "name": "1. Bug Summary (Dashboard Cards)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/summary/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "summary",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "2. List Issues (Filters & Search)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?project=1&status=OPEN&search=crash",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "project",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "status",
+                                    "value": "OPEN"
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "crash"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "3. Create Issue (Bug Report Form)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"title\": \"Login crash on malformed email\",\n  \"description\": \"500 Internal Server error when typing invalid email\",\n  \"reproduction_steps\": \"1. Visit /login\\n2. Type abc@@\\n3. Crash\",\n  \"issue_type\": \"BUG\",\n  \"severity\": \"CRITICAL\",\n  \"priority\": \"URGENT\",\n  \"module\": \"Authentication\",\n  \"tags\": \"auth,crash,login\",\n  \"environment\": \"Production / Chrome 120\",\n  \"project\": 1\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "4. Get Bug Details",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "5. Update Bug (Status/Assignee)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"priority\": \"HIGH\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Projects & Members (Nandhini)",
+            "item": [
+                {
+                    "name": "Get Project Detail",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/projects/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                "1",
+                                ""
+                            ]
+                        },
+                        "description": "Members and Managers/Admins only; non-members get 404."
+                    }
+                },
+                {
+                    "name": "List Project Members",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/projects/1/members/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                "1",
+                                "members",
+                                ""
+                            ]
+                        },
+                        "description": "Any project member (or Manager/Admin)."
+                    }
+                },
+                {
+                    "name": "Change Member Role (re-POST)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/projects/1/members/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                "1",
+                                "members",
+                                ""
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"user_id\": 2,\n  \"role\": \"QA\"\n}"
+                        },
+                        "description": "201 when newly added, 200 when an existing member role is updated."
+                    }
+                },
+                {
+                    "name": "Remove Member",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "description": "Managers/Admins only. 400 if it would remove the only Project Lead.",
+                        "url": {
+                            "raw": "{{base_url}}/projects/1/members/2/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "projects",
+                                "1",
+                                "members",
+                                "2",
+                                ""
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Issue List: Paging, Sorting & Search (Nandhini)",
+            "item": [
+                {
+                    "name": "Page 2, 25 per page",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?page=2&page_size=25",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "page",
+                                    "value": "2"
+                                },
+                                {
+                                    "key": "page_size",
+                                    "value": "25"
+                                }
+                            ]
+                        },
+                        "description": "Default page size 10, max 100."
+                    }
+                },
+                {
+                    "name": "Most severe first",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?ordering=severity",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "ordering",
+                                    "value": "severity"
+                                }
+                            ]
+                        },
+                        "description": "severity/priority/status sort by importance or workflow order. Use -severity for least severe first. Multi-field: ordering=severity,title"
+                    }
+                },
+                {
+                    "name": "Ticket lookup by key",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?search=BF-12",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "BF-12"
+                                }
+                            ]
+                        },
+                        "description": "Bare id (12) also works."
+                    }
+                },
+                {
+                    "name": "Search reporter/assignee/project",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?search=dev1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "search",
+                                    "value": "dev1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Filter: module + unassigned",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?module=API&unassigned=true",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "module",
+                                    "value": "API"
+                                },
+                                {
+                                    "key": "unassigned",
+                                    "value": "true"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Filter: date range",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?created_after=2026-11-01&created_before=2026-11-21",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "created_after",
+                                    "value": "2026-11-01"
+                                },
+                                {
+                                    "key": "created_before",
+                                    "value": "2026-11-21"
+                                }
+                            ]
+                        },
+                        "description": "YYYY-MM-DD; invalid dates return 400."
+                    }
+                },
+                {
+                    "name": "Filter: duplicates only",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/?is_duplicate=true",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "is_duplicate",
+                                    "value": "true"
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Milestone 3: Exports, Quality Report, Release Readiness (Nandhini)",
+            "item": [
+                {
+                    "name": "Export issues to CSV (streaming)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/analytics/export/csv/?project=1&status=OPEN",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "analytics",
+                                "export",
+                                "csv",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "project",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "status",
+                                    "value": "OPEN"
+                                }
+                            ]
+                        },
+                        "description": "Downloads a .csv. Filters: project, status, severity, priority, type, assignee, reporter, module, created_after, created_before, unassigned, is_duplicate. Bad values return 400; a project you are not in returns 404."
+                    }
+                },
+                {
+                    "name": "Export project summary CSV",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/analytics/export/csv/?report=summary",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "analytics",
+                                "export",
+                                "csv",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "report",
+                                    "value": "summary"
+                                }
+                            ]
+                        },
+                        "description": "One row per project: totals, open/closed, fix rate %, severity and status counts."
+                    }
+                },
+                {
+                    "name": "Project Quality Report (PDF)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/analytics/report/pdf/?project=1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "analytics",
+                                "report",
+                                "pdf",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "project",
+                                    "value": "1"
+                                }
+                            ]
+                        },
+                        "description": "PDF with KPIs, severity chart, status table, team fix rates and open critical bugs. Omit project for everything you can access."
+                    }
+                },
+                {
+                    "name": "Release Readiness Scorecard",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/readiness/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                "readiness",
+                                ""
+                            ]
+                        },
+                        "description": "verdict READY / AT_RISK / NOT_READY, score 0-100, QA pass rate, open critical, checks list. sprint_completion is null until sprints_app is implemented."
+                    }
+                },
+                {
+                    "name": "GitHub webhook (PENDING: Naren's receiver is not routed on main yet)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "X-Hub-Signature-256",
+                                "value": "sha256={{webhook_signature}}"
+                            },
+                            {
+                                "key": "X-GitHub-Event",
+                                "value": "push"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"ref\": \"refs/heads/main\",\n  \"commits\": [\n    {\n      \"id\": \"abc123\",\n      \"message\": \"Fixes #B-102 login crash\"\n    }\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/webhooks/github/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "webhooks",
+                                "github",
+                                ""
+                            ]
+                        },
+                        "description": "Planned endpoint from the Week 5 plan. Needs the X-Hub-Signature-256 header (HMAC SHA-256 of the body with the shared secret). Will return 404 until the receiver is merged and routed."
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Milestone 2: Collaboration, Audit, Notifications, Releases (Nandhini)",
+            "item": [
+                {
+                    "name": "List comments",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "comments",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add comment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"body\": \"Reproduced on staging.\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "comments",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reply to comment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"body\": \"Thanks!\",\n  \"parent\": 1\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/comments/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "comments",
+                                ""
+                            ]
+                        },
+                        "description": "One level of threading only."
+                    }
+                },
+                {
+                    "name": "Edit comment (author only)",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"body\": \"Edited text\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/comments/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "comments",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete comment",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/comments/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "comments",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List attachments",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/attachments/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "attachments",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Upload attachment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "file",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/attachments/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "attachments",
+                                ""
+                            ]
+                        },
+                        "description": "Max 10 MB. Allowed: png jpg jpeg gif webp txt log pdf json csv md."
+                    }
+                },
+                {
+                    "name": "Download attachment",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/attachments/1/download/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "attachments",
+                                "1",
+                                "download",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete attachment",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/attachments/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "attachments",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Issue audit history",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/history/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "history",
+                                ""
+                            ]
+                        },
+                        "description": "Read-only. Who changed which field, old and new value."
+                    }
+                },
+                {
+                    "name": "Merge: mark others as duplicates of this issue",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"duplicate_ids\": [\n    5,\n    9\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/merge/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "merge",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Merge: mark this issue as duplicate of master",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"master_id\": 3\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/{{issue_id}}/merge/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "{{issue_id}}",
+                                "merge",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List notifications",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/notifications/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Unread notifications only",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/notifications/?unread=true",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "unread",
+                                    "value": "true"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Unread count",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/notifications/unread-count/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                "unread-count",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mark one read",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/notifications/1/mark-read/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                "1",
+                                "mark-read",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mark selected read",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"ids\": [\n    1,\n    2\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/notifications/mark-read/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                "mark-read",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mark all read",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/notifications/mark-read/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "notifications",
+                                "mark-read",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List releases",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/?project=1&status=PLANNED",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "project",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "status",
+                                    "value": "PLANNED"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Create release",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"project\": 1,\n  \"version\": \"v1.0\",\n  \"name\": \"First release\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/releases/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Release detail + progress",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Publish release",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"RELEASED\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Tag issues in release",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"issue_ids\": [\n    1,\n    2,\n    3\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/issues/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                "issues",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "List issues in release",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/issues/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                "issues",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Untag issue",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/issues/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                "issues",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete release",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/releases/1/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "releases",
+                                "1",
+                                ""
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Week 3 - Workflow, Assignment, Escalation & AI",
+            "item": [
+                {
+                    "name": "Transition Issue Status",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"TRIAGED\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/transition/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                "transition",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Assign Issue to Project Member",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"assignee\": 3,\n  \"reason\": \"Backend API specialist\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/assign/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                "assign",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reassign Issue to Another Member",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"assignee\": 4,\n  \"reason\": \"Rebalancing sprint workload\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/reassign/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                "reassign",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Escalate Issue",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"priority\": \"URGENT\",\n  \"severity\": \"CRITICAL\",\n  \"escalate_to_lead\": true,\n  \"reason\": \"Blocking production release\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/bugs/1/escalate/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "bugs",
+                                "1",
+                                "escalate",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "AI Analyze Draft",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"title\": \"Database crash on save\",\n  \"description\": \"PostgreSQL table experiences data loss\",\n  \"project\": 1\n}"
+                        },
+                        "url": {
+                            "raw": "{{base_url}}/ai/analyze-draft/",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "ai",
+                                "analyze-draft",
+                                ""
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "AI Duplicate Search",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{access_token}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/ai/duplicates/?project=1&title=Database+crash",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "ai",
+                                "duplicates",
+                                ""
+                            ],
+                            "query": [
+                                {
+                                    "key": "project",
+                                    "value": "1"
+                                },
+                                {
+                                    "key": "title",
+                                    "value": "Database crash"
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    ]
 }

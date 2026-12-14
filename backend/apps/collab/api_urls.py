@@ -3,6 +3,7 @@
 from django.urls import path
 
 from . import api_views as v
+from .readiness import ReleaseReadinessView
 
 urlpatterns = [
     # Comments, attachments, history, merge - all under an issue
@@ -23,6 +24,7 @@ urlpatterns = [
     # Releases
     path('releases/', v.ReleaseListCreateView.as_view(), name='releases'),
     path('releases/<int:pk>/', v.ReleaseDetailView.as_view(), name='release_detail'),
+    path('releases/<int:pk>/readiness/', ReleaseReadinessView.as_view(), name='release_readiness'),
     path('releases/<int:pk>/issues/', v.ReleaseIssuesView.as_view(), name='release_issues'),
     path('releases/<int:pk>/issues/<int:issue_id>/', v.ReleaseIssueRemoveView.as_view(), name='release_issue_remove'),
 ]
