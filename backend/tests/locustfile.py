@@ -1,4 +1,4 @@
-﻿import time
+import time
 from locust import HttpUser, between, task
 
 
@@ -8,7 +8,7 @@ class BugFlowLoadUser(HttpUser):
 
     @task(3)
     def list_issues(self):
-        with self.client.get("/api/v1/issues/", name="/api/v1/issues/", catch_response=True) as res:
+        with self.client.get("/api/v1/bugs/", name="/api/v1/bugs/", catch_response=True) as res:
             if res.status_code in (200, 401, 403):
                 res.success()
             else:
