@@ -40,10 +40,10 @@ function formatTicketKey(issue) {
   return issue.project_key ? `${issue.project_key}-${issue.id}` : `#${issue.id}`;
 }
 
-function IssuePlanningRow({ issue, availableSprints, currentSprintId, onMoveIssue, onDragStart }) {
+function IssuePlanningRow({ issue, availableSprints, currentSprintId, canMove, onMoveIssue, onDragStart }) {
   return (
     <div
-      draggable
+      draggable={canMove}
       onDragStart={(e) => onDragStart(e, issue.id)}
       className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 transition-colors hover:border-blue-300 sm:flex-row sm:items-center sm:justify-between cursor-grab active:cursor-grabbing"
     >
@@ -77,12 +77,13 @@ function IssuePlanningRow({ issue, availableSprints, currentSprintId, onMoveIssu
 
         <select
           aria-label={`Move ${formatTicketKey(issue)} to sprint or backlog`}
+          disabled={!canMove}
           value={currentSprintId || ''}
           onChange={(e) => onMoveIssue(issue.id, e.target.value || null)}
           className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:bg-white focus:outline-none"
         >
           <option value="">Product Backlog</option>
-          {availableSprints.map((sp) => (
+          {availableSprints.filter((sp) => !sp.projectId || Number(sp.projectId) === Number(issue.project)).map((sp) => (
             <option key={sp.id} value={sp.id}>
               {sp.name} ({sp.status === 'ACTIVE' ? 'Active' : 'Planned'})
             </option>
@@ -104,6 +105,7 @@ export default function SprintPlanningPage() {
   const [sprintState, setSprintState] = useState({ sprints: [], assignments: {} });
   const [isMockData, setIsMockData] = useState(isDemoMode);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -131,14 +133,19 @@ export default function SprintPlanningPage() {
     setError('');
     try {
       const [issuesRes, projectsRes] = await Promise.all([
-        getAllIssues({ isDemoMode }),
+        getAllIssues({ isDemoMode, maxPages: Infinity }),
         getProjects({ isDemoMode }),
       ]);
+      if (!isDemoMode && (issuesRes.isMock || projectsRes.isMock)) {
+        setError('The backend is unavailable. Refresh to load shared sprint planning data.');
+        return;
+      }
       const loadedIssues = issuesRes.data || [];
+      const nextSprintState = await getSprintState(loadedIssues, { isDemoMode });
       setIssues(loadedIssues);
       setProjects(projectsRes.data || []);
-      setIsMockData(Boolean(issuesRes.isMock || projectsRes.isMock));
-      setSprintState(getSprintState(loadedIssues));
+      setIsMockData(isDemoMode);
+      setSprintState(nextSprintState);
     } catch (err) {
       const parsed = extractApiError(err, 'Failed to load backlog and sprints.');
       setError(parsed.message);
@@ -169,22 +176,25 @@ export default function SprintPlanningPage() {
     });
   }, [issues, projectFilter, searchText]);
 
-  const assignableSprints = useMemo(
-    () => sprintState.sprints.filter((s) => s.status !== 'COMPLETED'),
-    [sprintState.sprints]
+  const planningProjects = projects.filter((project) => isDemoMode || project.can_manage_planning);
+
+  const canPlanIssue = (issue) => !saving && (
+    isDemoMode || planningProjects.some((project) => Number(project.id) === Number(issue.project))
   );
 
-  const activeAndPlannedSprints = useMemo(() => {
-    const order = { ACTIVE: 0, PLANNING: 1 };
-    return sprintState.sprints
-      .filter((s) => s.status !== 'COMPLETED')
-      .sort((a, b) => (order[a.status] ?? 2) - (order[b.status] ?? 2));
-  }, [sprintState.sprints]);
-
-  const completedSprints = useMemo(
-    () => sprintState.sprints.filter((s) => s.status === 'COMPLETED'),
-    [sprintState.sprints]
+  const belongsToSelectedProject = (sprint) => (
+    !projectFilter || !sprint.projectId || String(sprint.projectId) === projectFilter
   );
+  const visibleSprints = sprintState.sprints.filter(belongsToSelectedProject);
+  const assignableSprints = visibleSprints.filter(
+    (sprint) => sprint.status !== 'COMPLETED' && (isDemoMode || sprint.canManage)
+  );
+
+  const order = { ACTIVE: 0, PLANNING: 1 };
+  const activeAndPlannedSprints = visibleSprints
+    .filter((sprint) => sprint.status !== 'COMPLETED')
+    .sort((a, b) => order[a.status] - order[b.status]);
+  const completedSprints = visibleSprints.filter((sprint) => sprint.status === 'COMPLETED');
 
   const issuesBySprint = useMemo(() => {
     const map = new Map();
@@ -208,71 +218,71 @@ export default function SprintPlanningPage() {
     return { map, backlog };
   }, [filteredIssues, sprintState]);
 
-  const handleMoveIssue = (issueId, sprintIdOrNull) => {
-    const nextState = assignIssueToSprint(issueId, sprintIdOrNull);
-    setSprintState(nextState);
-    const targetName = sprintIdOrNull
-      ? nextState.sprints.find((s) => s.id === sprintIdOrNull)?.name || 'Sprint'
-      : 'Product Backlog';
-    setNotice(`Moved ticket #${issueId} to ${targetName}.`);
-  };
-
-  const handleCreateSprint = (e) => {
-    e.preventDefault();
-    if (!newSprint.name.trim()) return;
-    const nextState = createSprint(newSprint);
-    setSprintState(nextState);
-    setCreateOpen(false);
-    setNewSprint({
-      name: '',
-      goal: '',
-      startDate: new Date().toISOString().slice(0, 10),
-      endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-      projectId: '',
-    });
-    setNotice(`Created sprint "${newSprint.name.trim()}".`);
-  };
-
-  const handleStartSprint = (sprint) => {
-    const alreadyActive = sprintState.sprints.find(
-      (s) => s.status === 'ACTIVE' && s.id !== sprint.id
-    );
-    if (alreadyActive) {
-      setError(
-        `"${alreadyActive.name}" is currently active. Complete it first before starting another sprint.`
-      );
-      return;
-    }
+  const runPlanningChange = async (change, successMessage) => {
+    if (saving) return false;
+    setSaving(true);
     setError('');
-    const nextState = startSprint(sprint.id);
-    setSprintState(nextState);
-    setNotice(`Started "${sprint.name}". It is now visible on the Kanban Board.`);
+    setNotice('');
+    try {
+      await change();
+      await loadData();
+      setNotice(successMessage);
+      return true;
+    } catch (err) {
+      setError(extractApiError(err, 'Unable to save the sprint change.').message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const handleMoveIssue = (issueId, sprintIdOrNull) => {
+    const target = sprintState.sprints.find((sprint) => sprint.id === sprintIdOrNull);
+    return runPlanningChange(
+      () => assignIssueToSprint(issueId, sprintIdOrNull, { isDemoMode }),
+      `Moved ticket #${issueId} to ${target?.name || 'Product Backlog'}.`
+    );
+  };
+
+  const handleCreateSprint = async (event) => {
+    event.preventDefault();
+    if (!newSprint.name.trim() || !newSprint.projectId) return;
+    const saved = await runPlanningChange(
+      () => createSprint(newSprint, { isDemoMode }),
+      `Created sprint "${newSprint.name.trim()}".`
+    );
+    if (saved) {
+      setCreateOpen(false);
+      setNewSprint((current) => ({ ...current, name: '', goal: '' }));
+    }
+  };
+
+  const handleStartSprint = (sprint) => runPlanningChange(
+    () => startSprint(sprint.id, { isDemoMode }),
+    `Started "${sprint.name}".`
+  );
 
   const openCompleteModal = (sprint) => {
-    const firstPlanned = sprintState.sprints.find(
-      (s) => s.status === 'PLANNING' && s.id !== sprint.id
-    );
-    setIncompleteTarget(firstPlanned ? firstPlanned.id : '');
+    setError('');
+    setIncompleteTarget('');
     setCompletingSprint(sprint);
   };
 
-  const handleConfirmComplete = () => {
+  const handleConfirmComplete = async () => {
     if (!completingSprint) return;
-    const nextState = completeSprint(completingSprint.id, {
-      incompleteTargetSprintId: incompleteTarget || null,
-      issues,
-    });
-    setSprintState(nextState);
-    setNotice(`Completed "${completingSprint.name}".`);
-    setCompletingSprint(null);
+    const saved = await runPlanningChange(
+      () => completeSprint(completingSprint.id, {
+        isDemoMode, incompleteTargetSprintId: incompleteTarget || null, issues,
+      }),
+      `Completed "${completingSprint.name}".`
+    );
+    if (saved) setCompletingSprint(null);
   };
 
-  const handleDeleteSprint = (sprint) => {
-    const nextState = deleteSprint(sprint.id);
-    setSprintState(nextState);
-    setNotice(`Deleted planned sprint "${sprint.name}" and returned its issues to Backlog.`);
-  };
+  const handleDeleteSprint = (sprint) => runPlanningChange(
+    () => deleteSprint(sprint.id, { isDemoMode }),
+    `Deleted "${sprint.name}" and returned its issues to the backlog.`
+  );
 
   const handleDragStart = (e, issueId) => {
     e.dataTransfer.setData('text/plain', String(issueId));
@@ -290,10 +300,10 @@ export default function SprintPlanningPage() {
 
   const completingStats = useMemo(() => {
     if (!completingSprint) return { done: 0, incomplete: 0 };
-    const sprintIssues = issuesBySprint.map.get(completingSprint.id) || [];
+    const sprintIssues = issues.filter((issue) => sprintState.assignments[issue.id] === completingSprint.id);
     const done = sprintIssues.filter((i) => i.status === 'CLOSED').length;
     return { done, incomplete: sprintIssues.length - done };
-  }, [completingSprint, issuesBySprint]);
+  }, [completingSprint, issues, sprintState.assignments]);
 
   return (
     <div className="space-y-6">
@@ -306,9 +316,7 @@ export default function SprintPlanningPage() {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Agile Backlog &amp; Sprint Planning
             </h1>
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-              Sprint Store: Local Mock (Issues Live)
-            </span>
+            {isDemoMode && <span className="text-xs font-semibold text-amber-800">Demo sprint data</span>}
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Plan sprints, prioritize defects from the backlog, and launch active work onto the Kanban board.
@@ -334,7 +342,15 @@ export default function SprintPlanningPage() {
           </Link>
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
+            disabled={saving || planningProjects.length === 0}
+            onClick={() => {
+              setError('');
+              setNewSprint((current) => ({
+                ...current,
+                projectId: String(planningProjects.find((project) => String(project.id) === projectFilter)?.id || planningProjects[0].id),
+              }));
+              setCreateOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
@@ -459,10 +475,11 @@ export default function SprintPlanningPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {sprint.status === 'PLANNING' && (
+                  {sprint.status === 'PLANNING' && (isDemoMode || sprint.canManage) && (
                     <>
                       <button
                         type="button"
+                        disabled={saving}
                         onClick={() => handleStartSprint(sprint)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
                       >
@@ -471,6 +488,7 @@ export default function SprintPlanningPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={saving}
                         onClick={() => handleDeleteSprint(sprint)}
                         title="Delete planned sprint"
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-red-50 hover:text-red-600"
@@ -489,14 +507,15 @@ export default function SprintPlanningPage() {
                         <Columns3 className="h-3.5 w-3.5" />
                         <span>Open Board</span>
                       </Link>
-                      <button
+                      {(isDemoMode || sprint.canManage) && <button
                         type="button"
+                        disabled={saving}
                         onClick={() => openCompleteModal(sprint)}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Complete Sprint</span>
-                      </button>
+                      </button>}
                     </>
                   )}
                 </div>
@@ -525,6 +544,7 @@ export default function SprintPlanningPage() {
                       issue={issue}
                       availableSprints={assignableSprints}
                       currentSprintId={sprint.id}
+                      canMove={canPlanIssue(issue)}
                       onMoveIssue={handleMoveIssue}
                       onDragStart={handleDragStart}
                     />
@@ -581,6 +601,7 @@ export default function SprintPlanningPage() {
                 issue={issue}
                 availableSprints={assignableSprints}
                 currentSprintId=""
+                canMove={canPlanIssue(issue)}
                 onMoveIssue={handleMoveIssue}
                 onDragStart={handleDragStart}
               />
@@ -653,6 +674,23 @@ export default function SprintPlanningPage() {
             </div>
 
             <form onSubmit={handleCreateSprint} className="mt-4 space-y-4">
+              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              <div>
+                <label htmlFor="sprint-project" className="block text-sm font-medium text-slate-700">
+                  Project
+                </label>
+                <select
+                  id="sprint-project"
+                  required
+                  value={newSprint.projectId}
+                  onChange={(event) => setNewSprint((current) => ({ ...current, projectId: event.target.value }))}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  {planningProjects.map((project) => (
+                    <option key={project.id} value={project.id}>{project.name}</option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label htmlFor="sprint-name" className="block text-sm font-medium text-slate-700">
                   Sprint Name <span className="text-red-500">*</span>
@@ -719,6 +757,7 @@ export default function SprintPlanningPage() {
                 </button>
                 <button
                   type="submit"
+                  disabled={saving}
                   className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
                 >
                   Create Sprint
@@ -740,6 +779,7 @@ export default function SprintPlanningPage() {
             <h2 className="text-lg font-bold text-slate-900">
               Complete {completingSprint.name}
             </h2>
+            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
                 <p className="text-2xl font-bold text-emerald-700">{completingStats.done}</p>
@@ -768,7 +808,9 @@ export default function SprintPlanningPage() {
                 >
                   <option value="">Product Backlog</option>
                   {sprintState.sprints
-                    .filter((s) => s.status === 'PLANNING' && s.id !== completingSprint.id)
+                    .filter((s) => s.status === 'PLANNING' && (
+                      isDemoMode || s.projectId === completingSprint.projectId
+                    ))
                     .map((sp) => (
                       <option key={sp.id} value={sp.id}>
                         {sp.name}
@@ -788,6 +830,7 @@ export default function SprintPlanningPage() {
               </button>
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleConfirmComplete}
                 className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >

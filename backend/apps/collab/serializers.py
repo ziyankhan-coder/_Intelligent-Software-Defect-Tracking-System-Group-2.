@@ -3,6 +3,7 @@ import re
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from .models import Project, ProjectMembership, ProjectMembershipRole
+from apps.issues.permissions import is_admin_or_manager
 from apps.users.serializers import UserDetailSerializer
 
 User = get_user_model()
@@ -27,15 +28,26 @@ class ProjectSerializer(serializers.ModelSerializer):
     memberships = ProjectMembershipSerializer(many=True, read_only=True)
     members_count = serializers.SerializerMethodField()
     issues_count = serializers.SerializerMethodField()
+    can_manage_planning = serializers.SerializerMethodField()
 
     class Meta:
         model = Project
         fields = (
             'id', 'name', 'key', 'description', 'created_by',
             'created_by_detail', 'memberships', 'members_count',
-            'issues_count', 'created_at', 'updated_at'
+            'issues_count', 'can_manage_planning', 'created_at', 'updated_at'
         )
         read_only_fields = ('id', 'created_by', 'created_at', 'updated_at')
+
+    def get_can_manage_planning(self, obj):
+        request = self.context.get('request')
+        if request is None:
+            return False
+        user = request.user
+        return is_admin_or_manager(user) or any(
+            member.user_id == user.pk and member.role == ProjectMembershipRole.LEAD
+            for member in obj.memberships.all()
+        )
 
     def validate_key(self, value):
         """Project keys are short uppercase prefixes such as BF or SEC2."""

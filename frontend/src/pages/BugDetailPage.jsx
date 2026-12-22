@@ -63,7 +63,6 @@ export default function BugDetailPage() {
   const [assignees, setAssignees] = useState([]);
   const [projectIssues, setProjectIssues] = useState([]);
   const [collab, setCollab] = useState({ comments: [], attachments: [], activity: [] });
-  const [assignedSprint, setAssignedSprint] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -89,7 +88,6 @@ export default function BugDetailPage() {
       setIssue(loadedIssue);
       setIsMockData(Boolean(res.isMock));
       setCollab(getIssueCollaborationData(loadedIssue));
-      setAssignedSprint(getSprintForIssue(loadedIssue.id));
 
       const [membersRes, allIssuesRes] = await Promise.all([
         getAssignableUsers({ isDemoMode, projectId: loadedIssue.project }),
@@ -141,9 +139,11 @@ export default function BugDetailPage() {
         if (nextBucket) setCollab(nextBucket);
       }
       setActionNotice(activityMeta?.notice || 'Ticket updated.');
+      return true;
     } catch (err) {
       const parsed = extractApiError(err, 'Unable to update ticket.');
       setActionError(parsed.message);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -235,12 +235,12 @@ export default function BugDetailPage() {
 
   const handleAcceptAiDeveloper = async (recommendedDev, triageResult) => {
     const nextName = getPersonDisplayName(recommendedDev);
-    await applyPatch(
+    return applyPatch(
       { assignee: Number(recommendedDev.id) },
       {
         type: 'AI_TRIAGE_APPLIED',
         summary: `accepted AI developer recommendation (${nextName})`,
-        detail: `${triageResult?.recommendation?.confidence || 90}% match — ${triageResult?.recommendation?.reason || 'AI Triage'}`,
+        detail: triageResult?.recommendation?.reason || 'AI Triage',
         notice: `Assigned to AI recommended developer: ${nextName}.`,
       }
     );
@@ -303,6 +303,7 @@ export default function BugDetailPage() {
     );
   }
 
+  const assignedSprint = getSprintForIssue(issue, { isDemoMode });
   const ticketKey = issue.project_key ? `${issue.project_key}-${issue.id}` : `#${issue.id}`;
   const transitions = WORKFLOW_TRANSITIONS[issue.status] || [];
   const isDeveloper = user?.role === 'DEVELOPER';
@@ -651,6 +652,9 @@ export default function BugDetailPage() {
 
           {/* AI Triage Assistant & Accept AI Recommended Developer */}
           <AiTriagePanel
+            key={issue.id}
+            projectId={issue.project}
+            module={issue.module}
             isDemoMode={isDemoMode}
             title={issue.title}
             description={issue.description}

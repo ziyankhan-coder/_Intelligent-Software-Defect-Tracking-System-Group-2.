@@ -6,6 +6,8 @@ from apps.collab.models import Release
 from apps.collab.readiness import (CRITICAL_PENALTY, READY_MIN_CLOSED_PERCENT, build_scorecard, qa_outcomes)
 
 RELEASES = '/api/v1/releases/'
+TO_QA = ('TRIAGED', 'IN_PROGRESS', 'CODE_REVIEW', 'QA_TESTING')
+TO_CLOSED = (*TO_QA, 'CLOSED')
 
 
 @pytest.fixture
@@ -16,8 +18,7 @@ def release(project, manager):
 def move(issue, *statuses):
     """Walk an issue through statuses with save() so the audit trail records each step."""
     for status in statuses:
-        issue.status = status
-        issue.save()
+        issue.transition_to(status)
 
 
 def tagged(release, make_issue, project, count, **kw):
@@ -39,7 +40,7 @@ class TestScorecard:
 
     def test_RDY_02_fully_closed_and_qa_passed_is_ready(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 4):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         body = card(auth, manager, release)
         assert body['verdict'] == 'READY' and body['score'] == 100
         assert body['qa'] == {'pass_rate': 100.0, 'passed': 4, 'failed': 0, 'checked': 4}
@@ -47,27 +48,27 @@ class TestScorecard:
 
     def test_RDY_03_any_open_critical_blocks_the_release(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 9):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         tagged(release, make_issue, project, 1, severity='CRITICAL', status='IN_PROGRESS')
         body = card(auth, manager, release)
         assert body['verdict'] == 'NOT_READY' and body['issues']['open_critical'] == 1
 
     def test_RDY_04_closed_critical_does_not_block(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 3, severity='CRITICAL'):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         assert card(auth, manager, release)['verdict'] == 'READY'
 
     def test_RDY_05_mostly_done_but_below_threshold_is_at_risk(self, auth, manager, release, project, make_issue):
         done = tagged(release, make_issue, project, 8)
         for issue in done:
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         tagged(release, make_issue, project, 2, status='IN_PROGRESS')   # 80% closed < 90%
         body = card(auth, manager, release)
         assert body['verdict'] == 'AT_RISK' and body['issues']['closed_percent'] == 80.0
 
     def test_RDY_06_threshold_boundary_is_inclusive(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 9):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         tagged(release, make_issue, project, 1, status='IN_PROGRESS')
         body = card(auth, manager, release)
         assert body['issues']['closed_percent'] == READY_MIN_CLOSED_PERCENT == 90.0
@@ -75,15 +76,15 @@ class TestScorecard:
 
     def test_RDY_07_failed_qa_then_fixed_counts_the_latest_outcome(self, auth, manager, release, project, make_issue):
         (issue,) = tagged(release, make_issue, project, 1)
-        move(issue, 'QA_TESTING', 'REOPENED', 'IN_PROGRESS', 'QA_TESTING', 'CLOSED')
+        move(issue, *TO_QA, 'REOPENED', 'IN_PROGRESS', 'CODE_REVIEW', 'QA_TESTING', 'CLOSED')
         assert qa_outcomes(release) == {issue.pk: 'PASS'}
 
     def test_RDY_08_failing_qa_below_70_percent_is_not_ready(self, auth, manager, release, project, make_issue):
         issues = tagged(release, make_issue, project, 10)
         for issue in issues[:6]:
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         for issue in issues[6:]:
-            move(issue, 'QA_TESTING', 'REOPENED')
+            move(issue, *TO_QA, 'REOPENED')
         body = card(auth, manager, release)
         assert body['qa'] == {'pass_rate': 60.0, 'passed': 6, 'failed': 4, 'checked': 10}
         assert body['verdict'] == 'NOT_READY'
@@ -91,10 +92,10 @@ class TestScorecard:
     def test_RDY_09_qa_between_70_and_90_is_at_risk(self, auth, manager, release, project, make_issue):
         issues = tagged(release, make_issue, project, 10)
         for issue in issues[:8]:
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         for issue in issues[8:]:
-            move(issue, 'QA_TESTING', 'REOPENED', 'IN_PROGRESS', 'QA_TESTING', 'CLOSED')
-            move(issue, 'QA_TESTING', 'REOPENED')
+            move(issue, *TO_CLOSED)
+            move(issue, 'REOPENED', 'IN_PROGRESS', 'CODE_REVIEW', 'QA_TESTING', 'REOPENED')
         body = card(auth, manager, release)
         assert body['qa']['pass_rate'] == 80.0   # latest outcome per issue: 8 pass, 2 fail
         assert body['verdict'] == 'AT_RISK'       # above the 70% floor, below the 90% bar
@@ -119,7 +120,7 @@ class TestScorecard:
 
     def test_RDY_13_score_averages_the_available_signals(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 3):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         tagged(release, make_issue, project, 1, severity='CRITICAL', status='IN_PROGRESS')
         body = card(auth, manager, release)
         expected = round((75.0 + 100.0 + max(0, 100 - CRITICAL_PENALTY)) / 3)
@@ -127,7 +128,7 @@ class TestScorecard:
 
     def test_RDY_14_scorecard_matches_the_release_progress_endpoint(self, auth, manager, release, project, make_issue):
         for issue in tagged(release, make_issue, project, 5):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         tagged(release, make_issue, project, 2, severity='CRITICAL', status='OPEN')
         progress = auth(manager).get(f'{RELEASES}{release.pk}/').json()['progress']
         issues = card(auth, manager, release)['issues']
@@ -156,6 +157,6 @@ class TestScorecard:
 
     def test_RDY_20_build_scorecard_has_no_n_plus_one(self, auth, manager, release, project, make_issue, django_assert_max_num_queries):
         for issue in tagged(release, make_issue, project, 30):
-            move(issue, 'QA_TESTING', 'CLOSED')
+            move(issue, *TO_CLOSED)
         with django_assert_max_num_queries(12):
             build_scorecard(release)

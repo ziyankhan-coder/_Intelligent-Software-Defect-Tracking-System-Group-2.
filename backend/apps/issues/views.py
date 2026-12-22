@@ -36,7 +36,9 @@ from .serializers import (
 
 def _visible_issue_queryset(user):
     """Return issues visible to user (all for Admin/Manager, member projects otherwise)."""
-    queryset = Issue.objects.select_related('project', 'reporter', 'assignee', 'duplicate_of')
+    queryset = Issue.objects.select_related(
+        'project', 'reporter', 'assignee', 'duplicate_of', 'plan__sprint', 'plan__story',
+    )
     if not is_admin_or_manager(user):
         queryset = queryset.filter(project__members=user)
     return queryset
@@ -79,7 +81,7 @@ class IssueListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         user = self.request.user
         queryset = Issue.objects.select_related(
-            'project', 'reporter', 'assignee'
+            'project', 'reporter', 'assignee', 'plan__story'
         )
 
         # Admins & Managers see all; others see issues from their projects

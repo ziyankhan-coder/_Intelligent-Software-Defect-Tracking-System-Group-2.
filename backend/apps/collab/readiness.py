@@ -7,7 +7,7 @@ Combines three signals the plan asks for, plus the share of issues closed:
   * QA pass rate   - of the release's issues that left QA_TESTING, how many were CLOSED
                      (their latest QA outcome, read from the audit trail)
   * Open critical  - critical issues in the release that are not closed
-  * Sprint completion - not available until sprints_app has real models (reported honestly as null)
+  * Sprint completion - release-level sprint aggregation is not configured
 
 Thresholds are constants so the team can tune them in one place.
 """
@@ -96,7 +96,7 @@ def build_scorecard(release):
                    'closed_percent': closed_percent, 'open_critical': open_critical, 'reopened': reopened},
         'qa': {'pass_rate': qa_rate, 'passed': passed, 'failed': len(outcomes) - passed, 'checked': len(outcomes)},
         'sprint_completion': {'available': False, 'percent': None,
-                              'note': 'Sprint data is not available yet (sprints_app has no models on main).'},
+                              'note': 'Release-level sprint completion is not configured.'},
         'checks': checks,
     }
 

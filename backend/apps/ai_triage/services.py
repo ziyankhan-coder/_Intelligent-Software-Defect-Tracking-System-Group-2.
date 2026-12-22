@@ -372,7 +372,9 @@ def triage_issue(
         module_criticality=module_criticality,
     )
     recommendations = (
-        recommend_developer(project_id, module_name=module_name, limit=1)
+        recommend_developer(
+            project_id, module_name=module_name or (category if category != 'Unknown' else ''), limit=1,
+        )
         if project_id
         else []
     )

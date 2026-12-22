@@ -25,6 +25,7 @@ def api_root(request):
             'auth': '/api/v1/auth/',
             'bugs': '/api/v1/bugs/',
             'projects': '/api/v1/projects/',
+            'sprints': '/api/v1/sprints/',
             'ai': '/api/v1/ai/',
             'admin': '/admin/',
         }
@@ -50,6 +51,9 @@ urlpatterns = [
 
     # Comments, attachments, history, merge, notifications, releases (Nandhini - Weeks 3-4)
     path('api/v1/', include('apps.collab.api_urls')),
+
+    # Sprint Planning (Ziyan - Week 4)
+    path('api/v1/sprints/', include('apps.sprints.urls')),
 
     # Milestone 3: CSV export and PDF quality report (Nandhini)
     path('api/v1/analytics/', include('apps.analytics.export_urls')),
