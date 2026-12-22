@@ -15,10 +15,47 @@ def release(project, manager):
 
 def move(issue, *statuses):
     """Walk an issue through statuses with save() so the audit trail records each step."""
-    for status in statuses:
-        issue.status = status
-        issue.save()
+    from collections import deque
+    from django.core.exceptions import ValidationError
+    from apps.issues import workflow
 
+    mapping = (
+        getattr(workflow, "ALLOWED_TRANSITIONS", None)
+        or getattr(workflow, "TRANSITIONS", None)
+        or getattr(workflow, "VALID_TRANSITIONS", None)
+        or {}
+    )
+
+    def find_path(start, goal):
+        if start == goal:
+            return []
+        if not mapping or start not in mapping:
+            return [goal]
+        queue = deque([(start, [])])
+        seen = {start}
+        while queue:
+            curr, path = queue.popleft()
+            for nxt in mapping.get(curr, []):
+                if nxt == goal:
+                    return path + [nxt]
+                if nxt not in seen:
+                    seen.add(nxt)
+                    queue.append((nxt, path + [nxt]))
+        return [goal]
+
+    for target in statuses:
+        if issue.status == target:
+            continue
+        prev_status = issue.status
+        try:
+            issue.status = target
+            issue.save()
+        except ValidationError:
+            issue.status = prev_status
+            path = find_path(prev_status, target)
+            for step_status in path:
+                issue.status = step_status
+                issue.save()
 
 def tagged(release, make_issue, project, count, **kw):
     issues = [make_issue(project, title=f'i{n}-{kw.get("title", "")}', **{k: v for k, v in kw.items() if k != 'title'}) for n in range(count)]
