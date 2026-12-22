@@ -31,6 +31,11 @@ python manage.py runserver 8000
 | `POST/PATCH` | `/api/v1/bugs/<id>/escalate/` | Escalate issue priority/severity and notify project leads |
 | `GET` | `/api/v1/bugs/summary/` | Dashboard counts (status, severity, priority, unassigned) |
 | `GET/POST` | `/api/v1/projects/` | List/Create projects |
+| `GET/POST` | `/api/v1/sprints/` | List or create project sprints |
+| `POST` | `/api/v1/sprints/<id>/start/` or `complete/` | Start a sprint or complete it and move unfinished issues |
+| `GET` | `/api/v1/sprints/<id>/metrics/` | Completion rate, issue totals, and story-point velocity |
+| `GET/POST` | `/api/v1/sprints/epics/` and `/api/v1/sprints/stories/` | List and create project epics and stories |
+| `PATCH` | `/api/v1/sprints/issues/<id>/` | Update an issue's sprint, story, or story points |
 | `POST` | `/api/v1/ai/analyze-draft/` | AI triage category, severity, priority & developer suggestion |
 | `GET` | `/api/v1/ai/duplicates/` | TF-IDF + Cosine Similarity duplicate bug search |
 
@@ -73,4 +78,7 @@ curl http://127.0.0.1:8000/api/v1/bugs/ \
 - [x] Strict Workflow State Machine (`Open → Triaged → In Progress → Code Review → QA Testing → Closed`)
 - [x] Issue Assignment, Reassignment, and Escalation endpoints + Collaboration/Audit/Notifications
 - [x] AI triage draft analysis, TF-IDF duplicate detection, and issue creation auto-classification hook
-- [ ] Sprint planning (`sprints_app`), analytics dashboards (`analytics_app`), and final load/UAT optimization
+- [x] Database-backed sprint planning, Kanban sprint filtering, epic/story grouping, sprint metrics, and developer suggestions
+- [ ] Analytics dashboards (`analytics_app`) and final load/UAT optimization
+
+[Week 4 sprint setup and API handoff](docs/week4-sprint-planning.md)

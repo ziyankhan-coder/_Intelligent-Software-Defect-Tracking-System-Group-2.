@@ -289,6 +289,9 @@ export default function ReportBugPage() {
 
           {/* AI Triage Assistant & Accept AI Recommended Developer */}
           <AiTriagePanel
+            key={form.project}
+            projectId={form.project}
+            module={form.module}
             isDemoMode={isDemoMode}
             title={form.title}
             description={form.description}

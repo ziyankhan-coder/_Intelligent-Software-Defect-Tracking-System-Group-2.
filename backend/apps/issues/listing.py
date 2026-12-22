@@ -20,6 +20,8 @@ created_after      ISO date, e.g. 2026-11-01
 created_before     ISO date, inclusive
 unassigned         true -> only issues with no assignee
 is_duplicate       true / false
+sprint             Sprint ID or 'backlog'
+story, epic         Filter by grouping ID
 """
 
 import re
@@ -124,6 +126,24 @@ class IssueExtraFilterBackend(BaseFilterBackend):
 
     def filter_queryset(self, request, queryset, view):
         params = request.query_params
+
+        sprint = params.get('sprint')
+        if sprint == 'backlog':
+            queryset = queryset.filter(plan__sprint__isnull=True)
+        for name, field in (
+            ('sprint', 'plan__sprint_id'),
+            ('story', 'plan__story_id'),
+            ('epic', 'plan__story__epic_id'),
+        ):
+            value = params.get(name)
+            if value is None or (name == 'sprint' and value == 'backlog'):
+                continue
+            if not value.isascii() or not value.isdecimal() or len(value) > 19:
+                raise ValidationError({name: 'Enter a valid ID.'})
+            number = int(value)
+            if not 0 < number <= 9223372036854775807:
+                raise ValidationError({name: 'Enter a valid ID.'})
+            queryset = queryset.filter(**{field: number})
 
         module = params.get('module')
         if module:

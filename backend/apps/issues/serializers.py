@@ -38,6 +38,10 @@ class IssueListSerializer(serializers.ModelSerializer):
     """
     Lightweight serializer for issue list views.
     """
+    sprint = serializers.IntegerField(source='plan.sprint_id', read_only=True, default=None)
+    story = serializers.IntegerField(source='plan.story_id', read_only=True, default=None)
+    epic = serializers.IntegerField(source='plan.story.epic_id', read_only=True, default=None)
+    story_points = serializers.IntegerField(source='plan.story_points', read_only=True, default=None)
     reporter_detail = UserDetailSerializer(source='reporter', read_only=True)
     assignee_detail = UserDetailSerializer(source='assignee', read_only=True)
     project_name = serializers.CharField(source='project.name', read_only=True)
@@ -54,6 +58,7 @@ class IssueListSerializer(serializers.ModelSerializer):
             'severity', 'severity_display', 'priority', 'priority_display',
             'status', 'status_display', 'module', 'tags',
             'project', 'project_name', 'project_key',
+            'sprint', 'story', 'epic', 'story_points',
             'reporter', 'reporter_detail', 'assignee', 'assignee_detail',
             'is_duplicate', 'created_at', 'updated_at'
         )
@@ -63,6 +68,11 @@ class IssueDetailSerializer(serializers.ModelSerializer):
     """
     Full serializer for single-issue detail views.
     """
+    sprint = serializers.IntegerField(source='plan.sprint_id', read_only=True, default=None)
+    story = serializers.IntegerField(source='plan.story_id', read_only=True, default=None)
+    epic = serializers.IntegerField(source='plan.story.epic_id', read_only=True, default=None)
+    story_points = serializers.IntegerField(source='plan.story_points', read_only=True, default=None)
+    sprint_name = serializers.CharField(source='plan.sprint.name', read_only=True, default=None)
     reporter_detail = UserDetailSerializer(source='reporter', read_only=True)
     assignee_detail = UserDetailSerializer(source='assignee', read_only=True)
     project_name = serializers.CharField(source='project.name', read_only=True)
@@ -83,6 +93,7 @@ class IssueDetailSerializer(serializers.ModelSerializer):
             'status', 'status_display', 'allowed_transitions',
             'module', 'tags', 'environment',
             'project', 'project_name', 'project_key',
+            'sprint', 'sprint_name', 'story', 'epic', 'story_points',
             'reporter', 'reporter_detail', 'assignee', 'assignee_detail',
             'is_duplicate', 'duplicate_of', 'duplicate_of_title',
             'created_at', 'updated_at', 'resolved_at'

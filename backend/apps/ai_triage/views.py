@@ -6,8 +6,14 @@ from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404
 
 from apps.collab.models import Project
+from apps.issues.permissions import is_admin_or_manager
 from .serializers import BugAnalysisSerializer, DuplicateSearchSerializer
 from .services import find_duplicate_bugs, triage_issue
+
+
+def project_is_visible(user, project_id):
+    project = get_object_or_404(Project, pk=project_id)
+    return is_admin_or_manager(user) or project.members.filter(pk=user.pk).exists()
 
 
 class AnalyzeDraftView(APIView):
@@ -23,6 +29,11 @@ class AnalyzeDraftView(APIView):
             title = serializer.validated_data.get("title", "")
             description = serializer.validated_data.get("description", "")
             project_id = serializer.validated_data.get("project")
+            if project_id is not None and not project_is_visible(request.user, project_id):
+                return Response(
+                    {"detail": "You do not have access to this project."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             module_name = serializer.validated_data.get("module", "")
             reproduction_steps = serializer.validated_data.get("reproduction_steps", "")
             business_impact = serializer.validated_data.get("business_impact", "medium")
@@ -63,13 +74,7 @@ class DuplicateBugSearchView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         project_id = serializer.validated_data["project"]
-        project = get_object_or_404(Project, id=project_id)
-        user = request.user
-        if not (
-            user.is_staff
-            or user.role in ("ADMIN", "MANAGER")
-            or project.members.filter(id=user.id).exists()
-        ):
+        if not project_is_visible(request.user, project_id):
             return Response(
                 {"detail": "You do not have access to this project."},
                 status=status.HTTP_403_FORBIDDEN,

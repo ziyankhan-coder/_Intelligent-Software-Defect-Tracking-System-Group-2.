@@ -56,18 +56,22 @@ export default function KanbanBoardPage() {
     setError('');
     try {
       const [issuesRes, projectsRes, usersRes] = await Promise.all([
-        getAllIssues({ isDemoMode }),
+        getAllIssues({ isDemoMode, maxPages: Infinity }),
         getProjects({ isDemoMode }),
         getAssignableUsers({ isDemoMode }),
       ]);
 
+      if (!isDemoMode && (issuesRes.isMock || projectsRes.isMock)) {
+        setError('The backend is unavailable. Refresh to load the shared board.');
+        return;
+      }
       const loadedIssues = issuesRes.data || [];
+      const nextSprintState = await getSprintState(loadedIssues, { isDemoMode });
       setIssues(loadedIssues);
       setProjects(projectsRes.data || []);
       setTeamUsers(usersRes.data || []);
       setIsMockData(Boolean(issuesRes.isMock || projectsRes.isMock));
 
-      const nextSprintState = getSprintState(loadedIssues);
       setSprintState(nextSprintState);
     } catch (err) {
       const parsed = extractApiError(err, 'Failed to load Kanban board.');
@@ -82,13 +86,15 @@ export default function KanbanBoardPage() {
   }, [loadBoard]);
 
   const activeSprint = useMemo(
-    () => sprintState.sprints.find((s) => s.status === 'ACTIVE') || null,
-    [sprintState.sprints]
+    () => sprintState.sprints.find((sprint) => (
+      sprint.status === 'ACTIVE' && (!projectFilter || !sprint.projectId || String(sprint.projectId) === projectFilter)
+    )) || null,
+    [sprintState.sprints, projectFilter]
   );
 
   const resolvedSprint = useMemo(() => {
     if (selectedSprintId === 'ALL') return null;
-    if (selectedSprintId === 'ACTIVE') return activeSprint || sprintState.sprints[0] || null;
+    if (selectedSprintId === 'ACTIVE') return activeSprint;
     return sprintState.sprints.find((s) => s.id === selectedSprintId) || activeSprint || null;
   }, [selectedSprintId, sprintState.sprints, activeSprint]);
 
@@ -263,7 +269,8 @@ export default function KanbanBoardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             aria-label="Select sprint view"
-            value={selectedSprintId === 'ACTIVE' && resolvedSprint ? resolvedSprint.id : selectedSprintId}
+            value={selectedSprintId === 'ALL' || sprintState.sprints.some((sprint) => sprint.id === selectedSprintId)
+              ? selectedSprintId : 'ACTIVE'}
             onChange={(e) => {
               const val = e.target.value;
               setSelectedSprintId(val);
@@ -275,6 +282,7 @@ export default function KanbanBoardPage() {
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm focus:border-blue-600 focus:outline-none"
           >
+            <option value="ACTIVE">Active Sprint</option>
             {sprintState.sprints.map((sp) => (
               <option key={sp.id} value={sp.id}>
                 {sp.name} ({sp.status})

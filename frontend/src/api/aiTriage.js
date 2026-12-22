@@ -100,48 +100,55 @@ export function recommendDeveloperForTriage({ category = '', title = '', descrip
 }
 
 /**
- * Analyze bug draft via backend POST /api/v1/ai/analyze-draft/ (with offline fallback)
- * and attach AI Developer recommendation.
+ * Use the project-scoped developer recommendation returned by the live triage API.
  */
 export async function analyzeBugDraft({
   isDemoMode = false,
   title = '',
   description = '',
+  projectId = null,
+  module = '',
   assignees = [],
 } = {}) {
   const safeTitle = title.trim();
   const safeDesc = description.trim() || safeTitle;
 
-  let prediction = null;
-  let source = 'live-api';
-
+  let prediction;
+  let source = isDemoMode ? 'mock-fallback' : 'live-api';
   if (isDemoMode) {
     prediction = runLocalTriage(safeTitle, safeDesc);
-    source = 'mock-fallback';
   } else {
     try {
       const response = await api.post('/ai/analyze-draft/', {
         title: safeTitle,
         description: safeDesc,
+        ...(projectId ? { project: Number(projectId) } : {}),
+        ...(module ? { module } : {}),
       });
-      prediction = response.data?.data || runLocalTriage(safeTitle, safeDesc);
-      source = 'live-api';
+      prediction = response.data.data;
     } catch (error) {
-      if (isBackendUnavailableError(error) || error.response?.status === 400) {
-        prediction = runLocalTriage(safeTitle, safeDesc);
-        source = 'mock-fallback';
-      } else {
-        throw error;
-      }
+      if (!isBackendUnavailableError(error)) throw error;
+      prediction = runLocalTriage(safeTitle, safeDesc);
+      source = 'mock-fallback';
     }
   }
 
-  const recommendation = recommendDeveloperForTriage({
-    category: prediction.category,
-    title: safeTitle,
-    description: safeDesc,
-    assignees,
-  });
+  const suggestedDeveloper = prediction.recommended_developer;
+  let recommendation = null;
+  if (isDemoMode) {
+    recommendation = recommendDeveloperForTriage({
+      category: prediction.category, title: safeTitle, description: safeDesc, assignees,
+    });
+  } else if (suggestedDeveloper) {
+    recommendation = {
+      developer: assignees.find((user) => Number(user.id) === suggestedDeveloper.developer_id) || {
+        id: suggestedDeveloper.developer_id,
+        username: suggestedDeveloper.username,
+      },
+      score: suggestedDeveloper.score,
+      reason: suggestedDeveloper.reason,
+    };
+  }
 
   return {
     category: prediction.category || 'Unknown',

@@ -156,9 +156,16 @@ export async function getProjects({ isDemoMode = false } = {}) {
   }
 
   try {
-    const response = await api.get('/projects/');
-    const data = response.data;
-    const list = Array.isArray(data) ? data : data?.results || [];
+    const list = [];
+    let page = 1;
+    let hasNext = true;
+    while (hasNext) {
+      const { data } = await api.get('/projects/', { params: { page } });
+      if (Array.isArray(data)) return { data, isMock: false };
+      list.push(...(data?.results || []));
+      hasNext = Boolean(data?.next);
+      page += 1;
+    }
     return { data: list, isMock: false };
   } catch (error) {
     if (isBackendUnavailableError(error)) {
@@ -216,7 +223,7 @@ export async function patchIssue({ isDemoMode = false, id, payload } = {}) {
   }
 }
 
-export async function getAllIssues({ isDemoMode = false, params = {} } = {}) {
+export async function getAllIssues({ isDemoMode = false, params = {}, maxPages = 6 } = {}) {
   if (isDemoMode) {
     const all = getMockIssues();
     const projectFilter = params.project ? Number(params.project) : null;
@@ -238,11 +245,11 @@ export async function getAllIssues({ isDemoMode = false, params = {} } = {}) {
     }
     let collected = [...(firstData?.results || [])];
     let nextUrl = firstData?.next;
-    let safety = 0;
-    while (nextUrl && safety < 5) {
-      safety += 1;
+    let page = 1;
+    while (nextUrl && page < maxPages) {
+      page += 1;
       const nextRes = await api.get(`/bugs/`, {
-        params: { ...cleanParams, page: safety + 1 },
+        params: { ...cleanParams, page },
       });
       const nextResults = nextRes.data?.results || [];
       collected = [...collected, ...nextResults];

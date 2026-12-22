@@ -12,6 +12,8 @@ export default function AiTriagePanel({
   isDemoMode = false,
   title = '',
   description = '',
+  projectId = null,
+  module = '',
   assignees = [],
   currentAssigneeId = '',
   onAcceptDeveloper,
@@ -36,6 +38,8 @@ export default function AiTriagePanel({
         isDemoMode,
         title: title.trim() || 'Bug analysis draft',
         description: description.trim() || title.trim(),
+        projectId,
+        module,
         assignees,
       });
       setResult(analysis);
@@ -54,6 +58,8 @@ export default function AiTriagePanel({
       isDemoMode,
       title: title.trim() || 'Bug analysis draft',
       description: description.trim() || title.trim(),
+      projectId,
+      module,
       assignees,
     })
       .then((analysis) => {
@@ -69,7 +75,7 @@ export default function AiTriagePanel({
     return () => {
       active = false;
     };
-  }, [autoRun, canAnalyze, isDemoMode, title, description, assignees]);
+  }, [autoRun, canAnalyze, isDemoMode, title, description, projectId, module, assignees]);
 
   const recommendedDev = result?.recommendation?.developer;
   const isAlreadyAssigned =
@@ -77,8 +83,8 @@ export default function AiTriagePanel({
 
   const handleAccept = async () => {
     if (!recommendedDev || !onAcceptDeveloper) return;
-    await onAcceptDeveloper(recommendedDev, result);
-    setAcceptedJustNow(true);
+    const accepted = await onAcceptDeveloper(recommendedDev, result);
+    setAcceptedJustNow(accepted !== false);
   };
 
   return (
@@ -96,7 +102,7 @@ export default function AiTriagePanel({
             <h3 className="text-sm font-bold text-slate-900">AI Triage Assistant</h3>
             <p className="text-[11px] text-slate-500">
               {result?.source === 'live-api'
-                ? 'Live /api/v1/ai/analyze-draft/ + expertise match'
+                ? 'Project history and developer workload'
                 : 'NLP category, severity & developer suggestion'}
             </p>
           </div>
@@ -165,7 +171,9 @@ export default function AiTriagePanel({
                       {getPersonDisplayName(recommendedDev)}
                     </p>
                     <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      {result.recommendation.confidence}% match
+                      {result.recommendation.confidence != null
+                        ? `${result.recommendation.confidence}% demo match`
+                        : `Score ${result.recommendation.score}`}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500">
