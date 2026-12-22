@@ -1,0 +1,61 @@
+﻿services:
+  db:
+    image: postgres:15-alpine
+    container_name: bugflow_db_prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-bugflow_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+  redis:
+    image: redis:7-alpine
+    container_name: bugflow_redis_prod
+    restart: unless-stopped
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bugflow_backend_prod
+    restart: unless-stopped
+    command: sh -c "python manage.py migrate --noinput && python manage.py collectstatic --noinput && gunicorn bugflow.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    env_file:
+      - ./backend/.env.prod
+    volumes:
+      - media_data_prod:/app/media
+      - static_data_prod:/app/staticfiles
+    depends_on:
+      - db
+      - redis
+  celery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bugflow_celery_prod
+    restart: unless-stopped
+    command: celery -A bugflow worker --loglevel=info
+    env_file:
+      - ./backend/.env.prod
+    volumes:
+      - media_data_prod:/app/media
+    depends_on:
+      - db
+      - redis
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+    container_name: bugflow_nginx_prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - media_data_prod:/usr/share/nginx/html/media:ro
+      - static_data_prod:/usr/share/nginx/html/static:ro
+    depends_on:
+      - backend
+volumes:
+  postgres_data_prod:
+  media_data_prod:
+  static_data_prod:
