@@ -201,15 +201,164 @@ All four test scenarios returned successful API responses with the expected pred
 - Prediction accuracy depends on the keywords and rules defined in the module.
 - More extensive testing is required to handle ambiguous and complex bug descriptions.
 
-## 11. Future Enhancements
+## 11. Current Limitations and Future Enhancements
 
-The following features are planned for subsequent development:
+- Classification and severity predictions still rely on predefined keyword rules.
+- Release velocity is estimated from recent resolved issues because the backend
+  does not currently have a Sprint model.
+- Reopened issues are only a proxy for escaped-defect risk; the data model does
+  not record the stage where a defect was discovered.
+- Improved NLP-based classification and prediction accuracy remain future work.
 
-- TF-IDF and cosine similarity-based duplicate bug detection.
-- Intelligent developer recommendation based on skills and workload.
-- Automated bug priority scoring.
-- Release risk analysis.
-- Improved NLP-based classification and prediction accuracy.
+## 12. Duplicate Detection and Smart Assignment (Milestone 2)
+
+The module now provides TF-IDF cosine-similarity duplicate detection. Candidate
+issues are restricted to the selected project and exclude closed or merged issues.
+The default duplicate threshold is 70%, and the API returns the top three matches.
+
+`GET /api/v1/ai/duplicates/?project=<id>&title=<title>&description=<description>`
+
+The developer recommendation ranks project members with the developer role using:
+
+- `10 points` for each bug resolved in the requested module.
+- `-3 points` for each currently active assigned issue.
+
+The priority matrix combines:
+
+- Severity: 40 Critical, 30 High, 20 Medium, 10 Low/5 Trivial.
+- Business impact: 30 Critical, 20 High, 10 Medium, 0 Low.
+- Module criticality: 30 Critical, 20 High, 10 Medium, 0 Low.
+
+The resulting priority thresholds are:
+
+- `Urgent`: score >= 75
+- `High`: 55-74
+- `Medium`: 35-54
+- `Low`: below 35
+
+TF-IDF vectors are cached for eight hours. Issue create/update/delete signals
+advance the project cache generation so project data changes invalidate the cached
+corpus. Development uses the Django local-memory cache; configure `REDIS_URL` to
+share the cache across web and worker processes.
+
+## 13. Milestone 3: Release Risk and AI Feedback
+
+### Release readiness
+
+`GET /api/v1/ai/release-readiness/?project=<id>`
+
+The endpoint is limited to project members and Admins/Managers. This backend has
+no Release model, so all non-duplicate project issues define the scope.
+
+The readiness score combines:
+
+- 60% issue completion percentage.
+- 40% critical-backlog component, reduced by 20 points per unresolved critical
+  issue (maximum reduction: 60 points).
+- A velocity bonus of 5 points per issue/week resolved over the last 28 days
+  (maximum: 20 points).
+
+Risk levels are LOW (80-100), MEDIUM (60-79.99), HIGH (40-59.99), and CRITICAL
+(below 40). There is no Sprint model in the current backend, so velocity is a
+project/release-scoped 28-day resolution average, not a sprint-specific metric.
+
+### Weekly quality insights
+
+`GET /api/v1/ai/quality-insights/?project=<id>`
+
+Returns week-over-week new issue counts by module and natural-language summaries
+for increases. The Issue model does not record where a defect was discovered
+(such as production or QA), so reopened issues in the last 30 days are included
+only as an escaped-defect risk proxy, not a true defect-leakage rate.
+
+### Duplicate detection and feedback
+
+`GET /api/v1/ai/duplicates/?project=<id>&title=<text>&description=<text>`
+
+Returns up to three project-scoped, open, non-duplicate issues above the configured
+TF-IDF cosine-similarity threshold. The default is 0.70 and can be changed with
+`AI_DUPLICATE_THRESHOLD` (valid range: 0 to 1). Issue create/update/delete signals
+invalidate the project's cached index; a scheduled task also rebuilds indexes.
+
+### Triage recommendation acceptance
+
+`POST /api/v1/ai/recommendation-feedback/`
+
+```json
+{
+  "project": 1,
+  "issue": 12,
+  "recommendation_type": "PRIORITY",
+  "suggested_value": "HIGH",
+  "selected_value": "HIGH",
+  "accepted": true
+}
+```
+
+Valid recommendation types are `PRIORITY`, `ASSIGNEE`, `CATEGORY`, and `DUPLICATE`.
+The authenticated user and timestamp are stored with each decision.
+
+`GET /api/v1/ai/recommendation-feedback/?project=<id>&type=<optional-type>`
+
+Returns accepted/rejected totals and acceptance rates. Duplicate-decision metrics
+provide evidence for reviewing the configured similarity threshold; threshold
+changes remain explicit configuration rather than being silently auto-adjusted.
+
+### Scheduled index refresh
+
+`apps.ai_triage.reindex_project_tfidf_indexes` is scheduled every six hours by
+Celery Beat. Local development defaults to Django's process-local cache. Set
+`REDIS_URL` and `CELERY_BROKER_URL` to enable shared Redis cache and task dispatch.
+The eight-hour index cache lifetime lets scheduled refreshes remain available between
+runs. For multiple web/worker processes, Redis must be configured so they share that
+cache; local-memory cache is process-specific.
+Start the worker and scheduler from the `backend` directory:
+
+```bash
+celery -A bugflow worker --loglevel=INFO
+celery -A bugflow beat --loglevel=INFO
+```
+
+The service tests cover release scoring, module trends, duplicate matching,
+project-level API access, and acceptance metrics.
+
+## 14. Week 7-8 Benchmark and Demo Preparation
+
+### 50,000+ issue benchmark
+
+Use the existing `seed_50k_bugs` command to create load-test issues, then run the
+AI benchmark against a project that contains those issues:
+
+```bash
+python manage.py seed_50k_bugs
+python manage.py benchmark_ai_triage --project <project-id> --iterations 10
+```
+
+The command reports:
+
+- Candidate and indexed issue counts.
+- Initial TF-IDF build time.
+- Average cached duplicate-search time.
+- Cached search p95.
+- Whether cached p95 is within 300 ms.
+
+The benchmark is an environment-dependent measurement. The 300 ms target is a
+practical API target, not a guaranteed guarantee across every machine or database.
+
+### Five live-demo scenarios
+
+1. **Paraphrased duplicate:** submit a database crash in different wording and
+   show the existing issue returned above the 70% threshold.
+2. **Unrelated issue:** submit a UI alignment issue and show no duplicate match.
+3. **Smart assignment:** submit a database issue and show the developer ranked
+   by resolved module history and active workload.
+4. **Priority matrix:** submit a critical issue with critical business impact and
+   module criticality to show the urgent priority score.
+5. **Release readiness:** show project completion, open critical bugs, recent
+   resolution velocity, risk level, and module quality insight.
+
+Run `python manage.py seed_data` before the demo to load deterministic users,
+projects, closed issue history, and project membership data.
 
 ## 12. Duplicate Detection and Smart Assignment (Milestone 2)
 
