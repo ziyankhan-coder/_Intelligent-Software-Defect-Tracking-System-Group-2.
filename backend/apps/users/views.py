@@ -1,8 +1,15 @@
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
+from django_filters.rest_framework import DjangoFilterBackend
 from django.contrib.auth import get_user_model
-from .serializers import CustomTokenObtainPairSerializer, UserRegistrationSerializer, UserDetailSerializer
+from .permissions import IsAdminRole
+from .serializers import (
+    CustomTokenObtainPairSerializer,
+    UserRegistrationSerializer,
+    UserDetailSerializer,
+    UserRoleUpdateSerializer,
+)
 
 User = get_user_model()
 
@@ -53,4 +60,16 @@ class UserListView(generics.ListAPIView):
     queryset = User.objects.all().order_by('username')
     serializer_class = UserDetailSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
     filterset_fields = ['role', 'department']
+
+
+class UserRoleUpdateView(generics.UpdateAPIView):
+    """
+    PATCH /api/v1/auth/users/<id>/role/
+    Admin-only endpoint to assign or update a user's platform role.
+    """
+    queryset = User.objects.all()
+    serializer_class = UserRoleUpdateSerializer
+    permission_classes = [IsAdminRole]
+    http_method_names = ['patch', 'options', 'head']

@@ -18,6 +18,7 @@ from apps.ai_triage.services import (
     recommend_developer,
     rebuild_project_tfidf_index,
 )
+from apps.ai_triage.tasks import reindex_project_tfidf_indexes
 from apps.collab.models import (
     Project,
     ProjectMembership,
@@ -88,11 +89,29 @@ class DuplicateDetectionTests(TestCase):
         )
         self.assertEqual(matches, [])
 
-    def test_empty_text_falls_back_safely(self):
+    def test_empty_and_malformed_text_fall_back_safely(self):
         self.assertEqual(
             find_duplicate_bugs(title="", description="", project_id=self.project.id),
             [],
         )
+        self.assertEqual(
+            find_duplicate_bugs(title=None, description=object(), project_id=self.project.id),
+            [],
+        )
+
+    def test_threshold_boundary_accepts_exact_match(self):
+        self.create_issue(
+            "Database crash",
+            "Database system crashes during SQL query execution.",
+        )
+        matches = find_duplicate_bugs(
+            title="Database crash",
+            description="Database system crashes during SQL query execution.",
+            project_id=self.project.id,
+            threshold=0.99,
+        )
+        self.assertEqual(len(matches), 1)
+        self.assertGreaterEqual(matches[0]["similarity"], 0.99)
 
 
 class DeveloperAndPriorityTests(TestCase):
@@ -236,6 +255,22 @@ class MilestoneThreeServiceTests(TestCase):
             **kwargs,
         )
 
+    def test_release_readiness_handles_empty_project(self):
+        result = calculate_release_readiness(self.project.id)
+        self.assertEqual(result["total_issues"], 0)
+        self.assertEqual(result["completion_percentage"], 100.0)
+        self.assertEqual(result["risk_level"], "LOW")
+
+    def test_release_readiness_handles_no_resolved_issues(self):
+        self.create_issue(
+            "Open low-severity issue",
+            severity=IssueSeverity.LOW,
+        )
+        result = calculate_release_readiness(self.project.id)
+        self.assertEqual(result["resolved_issues"], 0)
+        self.assertEqual(result["estimated_weekly_velocity"], 0)
+        self.assertEqual(result["risk_level"], "HIGH")
+
     def test_release_readiness_uses_project_issue_scope_and_recent_velocity(self):
         self.create_issue(
             "Critical unresolved database failure",
@@ -274,6 +309,18 @@ class MilestoneThreeServiceTests(TestCase):
         }])
         self.assertEqual(result["reopened_issues_last_30_days"], 0)
 
+    def test_quality_insights_handles_no_spike(self):
+        now = timezone.now()
+        current = self.create_issue("Current API defect", module="API")
+        previous = self.create_issue("Previous API defect", module="API")
+        Issue.objects.filter(id=current.id).update(created_at=now - timedelta(days=1))
+        Issue.objects.filter(id=previous.id).update(
+            created_at=now - timedelta(days=10)
+        )
+        result = build_quality_insights(self.project.id, now=now)
+        self.assertEqual(result["module_trends"][0]["change_percent"], 0.0)
+        self.assertIn("No week-over-week module defect spike", result["insights"][0])
+
     def test_duplicate_search_is_project_scoped_and_reindexable(self):
         issue = self.create_issue(
             "Database crashes during account update",
@@ -294,31 +341,44 @@ class MilestoneThreeServiceTests(TestCase):
         self.assertEqual(reindex_result["indexed_issues"], 1)
         self.assertEqual([match["issue_id"] for match in matches], [issue.id])
 
-    def test_feedback_metrics_count_acceptance_by_type(self):
+    def test_rebuild_empty_project_returns_zero(self):
+        result = rebuild_project_tfidf_index(self.project.id)
+        self.assertEqual(result["indexed_issues"], 0)
+
+    def test_celery_reindex_task_indexes_all_projects(self):
+        other_project = Project.objects.create(name="Other", key="OTH")
+        self.create_issue("Database issue")
+        self.create_issue("API issue", project=other_project)
+
+        result = reindex_project_tfidf_indexes.run()
+
+        self.assertEqual(result["projects_indexed"], 2)
+        self.assertEqual(result["issues_indexed"], 2)
+
+    def test_feedback_metrics_cover_all_recommendation_types(self):
         issue = self.create_issue("Feedback issue")
-        AIRecommendationFeedback.objects.create(
-            project=self.project,
-            issue=issue,
-            user=self.reporter,
-            recommendation_type="PRIORITY",
-            suggested_value="HIGH",
-            selected_value="HIGH",
-            accepted=True,
-        )
-        AIRecommendationFeedback.objects.create(
-            project=self.project,
-            issue=issue,
-            user=self.reporter,
-            recommendation_type="PRIORITY",
-            suggested_value="URGENT",
-            selected_value="HIGH",
-            accepted=False,
-        )
+        for recommendation_type in ("PRIORITY", "ASSIGNEE", "CATEGORY", "DUPLICATE"):
+            AIRecommendationFeedback.objects.create(
+                project=self.project,
+                issue=issue,
+                user=self.reporter,
+                recommendation_type=recommendation_type,
+                suggested_value="suggested",
+                selected_value="selected",
+                accepted=recommendation_type != "CATEGORY",
+            )
+
         metrics = get_recommendation_feedback_metrics(self.project.id)
-        self.assertEqual(metrics["total"], 2)
-        self.assertEqual(metrics["accepted"], 1)
-        self.assertEqual(metrics["acceptance_rate_percent"], 50.0)
-        self.assertEqual(metrics["by_type"]["PRIORITY"]["rejected"], 1)
+        filtered = get_recommendation_feedback_metrics(
+            self.project.id,
+            recommendation_type="ASSIGNEE",
+        )
+
+        self.assertEqual(metrics["total"], 4)
+        self.assertEqual(metrics["accepted"], 3)
+        self.assertEqual(metrics["by_type"]["CATEGORY"]["rejected"], 1)
+        self.assertEqual(filtered["total"], 1)
+        self.assertEqual(filtered["accepted"], 1)
 
 
 class MilestoneThreeApiTests(APITestCase):

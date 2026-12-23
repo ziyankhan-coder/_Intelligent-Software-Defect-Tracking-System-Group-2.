@@ -107,9 +107,7 @@ class ReleaseReadinessView(APIView):
         _get_accessible_project(request, data["project"])
         return Response({
             "success": True,
-            "data": calculate_release_readiness(
-                data["project"],
-            ),
+            "data": calculate_release_readiness(data["project"]),
         }, status=status.HTTP_200_OK)
 
 

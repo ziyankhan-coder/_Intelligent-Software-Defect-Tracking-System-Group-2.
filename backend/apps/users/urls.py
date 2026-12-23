@@ -1,6 +1,12 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
-from .views import CustomTokenObtainPairView, UserRegistrationView, UserProfileView, UserListView
+from .views import (
+    CustomTokenObtainPairView,
+    UserRegistrationView,
+    UserProfileView,
+    UserListView,
+    UserRoleUpdateView,
+)
 
 app_name = 'users'
 
@@ -10,4 +16,5 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('me/', UserProfileView.as_view(), name='user_profile'),
     path('users/', UserListView.as_view(), name='user_list'),
+    path('users/<int:pk>/role/', UserRoleUpdateView.as_view(), name='user_role_update'),
 ]

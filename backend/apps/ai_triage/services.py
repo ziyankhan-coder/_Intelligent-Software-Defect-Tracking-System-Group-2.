@@ -53,7 +53,7 @@ def _duplicate_cache_key(project_id):
 
 
 def invalidate_project_ai_cache(project_id):
-    """Advance the project's index generation after issue data changes."""
+    """Advance the project index generation after issue data changes."""
     if project_id:
         key = f"ai_triage:duplicate_generation:{project_id}"
         cache.set(key, int(cache.get(key, 0)) + 1, timeout=None)
@@ -109,12 +109,15 @@ def rebuild_project_tfidf_index(project_id):
         sublinear_tf=True,
     )
     matrix = vectorizer.fit_transform([text for _, text in documents])
-    index = {
-        "vectorizer": vectorizer,
-        "matrix": matrix,
-        "issues": [issue for issue, _ in documents],
-    }
-    cache.set(key, index, timeout=DUPLICATE_CACHE_TIMEOUT)
+    cache.set(
+        key,
+        {
+            "vectorizer": vectorizer,
+            "matrix": matrix,
+            "issues": [issue for issue, _ in documents],
+        },
+        timeout=DUPLICATE_CACHE_TIMEOUT,
+    )
     return {"project_id": project_id, "indexed_issues": len(documents)}
 
 
@@ -195,9 +198,8 @@ def predict_category(title, description):
 def predict_severity(title, description):
     raw_text = f"{title} {description}"
     cleaned_text = preprocess_text(raw_text)
-    severity_order = ["Critical", "High", "Medium", "Low"]
 
-    for severity in severity_order:
+    for severity in ("Critical", "High", "Medium", "Low"):
         for keyword in SEVERITY_RULES[severity]:
             cleaned_keyword = preprocess_text(keyword)
             if cleaned_keyword in cleaned_text:
@@ -230,9 +232,9 @@ def recommend_developer(project_id, module_name="", limit=3):
         user__role=UserRole.DEVELOPER,
         user__is_active=True,
     ).select_related("user")
+
     module_name = (module_name or "").strip()
     recommendations = []
-
     for membership in memberships:
         developer = membership.user
         resolved_query = Issue.objects.filter(
@@ -243,7 +245,6 @@ def recommend_developer(project_id, module_name="", limit=3):
         if module_name:
             resolved_query = resolved_query.filter(module__iexact=module_name)
         resolved_count = resolved_query.count()
-
         active_count = Issue.objects.filter(
             project_id=project_id,
             assignee=developer,
