@@ -26,6 +26,7 @@ import ActivityTimeline from '../components/ActivityTimeline';
 import AiTriagePanel from '../components/AiTriagePanel';
 import AttachmentsWidget from '../components/AttachmentsWidget';
 import { PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges';
+import BugGitHubStatus from '../components/BugGitHubStatus';
 import CommentsPanel from '../components/CommentsPanel';
 import DataModeBanner from '../components/DataModeBanner';
 import DuplicateWarningBanner from '../components/DuplicateWarningBanner';
@@ -455,6 +456,13 @@ export default function BugDetailPage() {
               </div>
             )}
           </section>
+
+          {/* Linked GitHub Commits & Pull Requests */}
+          <BugGitHubStatus
+            issueId={issue.id}
+            ticketKey={ticketKey}
+            isDemoMode={isDemoMode}
+          />
 
           {/* Screenshot & Error Log Upload Widget */}
           <AttachmentsWidget

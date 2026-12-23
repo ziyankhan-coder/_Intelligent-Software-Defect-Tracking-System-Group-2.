@@ -1,13 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Eye, PlusCircle, RefreshCw, Search, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  PlusCircle,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
 import { extractApiError } from '../api/axios';
+import { exportIssuesCsv, exportIssuesPdf } from '../api/exports';
 import { getIssues } from '../api/issues';
 import { PriorityBadge, SeverityBadge, StatusBadge } from '../components/Badges';
 import DataModeBanner from '../components/DataModeBanner';
+import EmptyState from '../components/EmptyState';
+import ExportReportButtons from '../components/ExportReportButtons';
 import IssueDetailModal from '../components/IssueDetailModal';
+import { TableRowsSkeleton } from '../components/LoadingSkeleton';
 import { ISSUE_SEVERITIES, ISSUE_STATUSES } from '../constants/issueOptions';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import useDebounce from '../hooks/useDebounce';
 
 function formatAssignee(issue) {
   const detail = issue.assignee_detail;
@@ -29,8 +43,102 @@ function formatTicketKey(issue) {
   return issue.project_key ? `${issue.project_key}-${issue.id}` : `#${issue.id}`;
 }
 
+const IssueMobileCard = memo(function IssueMobileCard({ issue, onSelect }) {
+  return (
+    <div className="space-y-3 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link
+            to={`/issues/${issue.id}`}
+            className="font-mono text-xs font-semibold text-blue-600 hover:underline"
+          >
+            {formatTicketKey(issue)}
+          </Link>
+          <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
+            <Link to={`/issues/${issue.id}`} className="hover:text-blue-600">
+              {issue.title}
+            </Link>
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={() => onSelect(issue)}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>View</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SeverityBadge severity={issue.severity} display={issue.severity_display} />
+        <PriorityBadge priority={issue.priority} display={issue.priority_display} />
+        <StatusBadge status={issue.status} display={issue.status_display} />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>Module: {issue.module || '—'}</span>
+        <span>Assignee: {formatAssignee(issue)}</span>
+        <span>{formatDate(issue.created_at)}</span>
+      </div>
+    </div>
+  );
+});
+
+const IssueTableRow = memo(function IssueTableRow({ issue, onSelect }) {
+  return (
+    <tr className="transition-colors hover:bg-slate-50/80">
+      <td className="whitespace-nowrap px-5 py-4 font-mono text-xs font-semibold text-slate-600">
+        <Link to={`/issues/${issue.id}`} className="text-blue-600 hover:underline">
+          {formatTicketKey(issue)}
+        </Link>
+      </td>
+      <td className="min-w-[220px] px-5 py-4">
+        <Link
+          to={`/issues/${issue.id}`}
+          className="text-left font-medium text-slate-900 hover:text-blue-600"
+        >
+          {issue.title}
+        </Link>
+        {issue.project_name && (
+          <p className="mt-0.5 text-xs text-slate-500">{issue.project_name}</p>
+        )}
+      </td>
+      <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-600">
+        {issue.module || '—'}
+      </td>
+      <td className="whitespace-nowrap px-5 py-4">
+        <SeverityBadge severity={issue.severity} display={issue.severity_display} />
+      </td>
+      <td className="whitespace-nowrap px-5 py-4">
+        <PriorityBadge priority={issue.priority} display={issue.priority_display} />
+      </td>
+      <td className="whitespace-nowrap px-5 py-4">
+        <StatusBadge status={issue.status} display={issue.status_display} />
+      </td>
+      <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-700">
+        {formatAssignee(issue)}
+      </td>
+      <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
+        {formatDate(issue.created_at)}
+      </td>
+      <td className="whitespace-nowrap px-5 py-4 text-right">
+        <button
+          type="button"
+          onClick={() => onSelect(issue)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+        >
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>View</span>
+        </button>
+      </td>
+    </tr>
+  );
+});
+
 export default function IssuesPage() {
   const { isDemoMode } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const urlSearch = searchParams.get('search') || '';
@@ -39,6 +147,7 @@ export default function IssuesPage() {
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
 
   const [searchInput, setSearchInput] = useState(urlSearch);
+  const debouncedSearch = useDebounce(searchInput, 250);
 
   const [issues, setIssues] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -57,7 +166,12 @@ export default function IssuesPage() {
     (updates) => {
       const next = new URLSearchParams(searchParams);
       Object.entries(updates).forEach(([key, value]) => {
-        if (value === '' || value === null || value === undefined || (key === 'page' && Number(value) <= 1)) {
+        if (
+          value === '' ||
+          value === null ||
+          value === undefined ||
+          (key === 'page' && Number(value) <= 1)
+        ) {
           next.delete(key);
         } else {
           next.set(key, String(value));
@@ -69,71 +183,110 @@ export default function IssuesPage() {
   );
 
   useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === urlSearch) return undefined;
-    const timer = setTimeout(() => {
+    const trimmed = debouncedSearch.trim();
+    if (trimmed !== urlSearch) {
       updateQueryParams({ search: trimmed, page: 1 });
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchInput, urlSearch, updateQueryParams]);
-
-  const loadIssues = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const result = await getIssues({
-        isDemoMode,
-        params: {
-          page,
-          page_size: 10,
-          search: urlSearch,
-          status: statusFilter,
-          severity: severityFilter,
-        },
-      });
-      setIssues(result.data?.results || []);
-      setTotalCount(result.data?.count ?? 0);
-      setHasNext(Boolean(result.data?.next));
-      setHasPrev(Boolean(result.data?.previous));
-      setIsMockData(Boolean(result.isMock));
-    } catch (err) {
-      const parsed = extractApiError(err, 'Failed to fetch issues.');
-      setError(parsed.message);
-    } finally {
-      setLoading(false);
     }
-  }, [isDemoMode, page, urlSearch, statusFilter, severityFilter]);
+  }, [debouncedSearch, urlSearch, updateQueryParams]);
+
+  const loadIssues = useCallback(
+    async ({ showFeedback = false } = {}) => {
+      setLoading(true);
+      setError('');
+      try {
+        const result = await getIssues({
+          isDemoMode,
+          params: {
+            page,
+            page_size: 10,
+            search: urlSearch,
+            status: statusFilter,
+            severity: severityFilter,
+          },
+        });
+        setIssues(result.data?.results || []);
+        setTotalCount(result.data?.count ?? 0);
+        setHasNext(Boolean(result.data?.next));
+        setHasPrev(Boolean(result.data?.previous));
+        setIsMockData(Boolean(result.isMock));
+        if (showFeedback) {
+          toast.success('Issues list refreshed.');
+        }
+      } catch (err) {
+        const parsed = extractApiError(err, 'Failed to fetch issues.');
+        setError(parsed.message);
+        if (showFeedback) {
+          toast.error(parsed.message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isDemoMode, page, urlSearch, statusFilter, severityFilter, toast]
+  );
 
   useEffect(() => {
     loadIssues();
   }, [loadIssues]);
 
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setSearchInput('');
     setSearchParams({}, { replace: true });
-  };
+  }, [setSearchParams]);
+
+  const handleSelectIssue = useCallback((issue) => {
+    setSelectedIssue(issue);
+  }, []);
 
   const hasActiveFilters = Boolean(searchInput || statusFilter || severityFilter);
 
   return (
     <div className="space-y-6">
-      <DataModeBanner visible={isMockData} />
+      <DataModeBanner visible={isMockData} className="" />
 
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Issues</h1>
           <p className="mt-1 text-sm text-slate-600">
             Search, filter, and track software defects across your projects.
           </p>
         </div>
-        <Link
-          to="/report-bug"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-        >
-          <PlusCircle className="h-4 w-4" />
-          <span>Report New Bug</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ExportReportButtons
+            disabled={loading || issues.length === 0}
+            onExportCsv={() =>
+              exportIssuesCsv({
+                isDemoMode,
+                params: { search: urlSearch, status: statusFilter, severity: severityFilter },
+                issues,
+              })
+            }
+            onExportPdf={() =>
+              exportIssuesPdf({
+                isDemoMode,
+                params: { search: urlSearch, status: statusFilter, severity: severityFilter },
+                issues,
+              })
+            }
+          />
+          <button
+            type="button"
+            onClick={() => loadIssues({ showFeedback: true })}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+          <Link
+            to="/report-bug"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>Report New Bug</span>
+          </Link>
+        </div>
       </div>
 
       {/* Filters Card */}
@@ -172,7 +325,7 @@ export default function IssuesPage() {
           </div>
 
           {/* Severity Filter */}
-          <div className="md:col-span-3 flex gap-2">
+          <div className="flex gap-2 md:col-span-3">
             <select
               value={severityFilter}
               onChange={(e) => {
@@ -194,6 +347,7 @@ export default function IssuesPage() {
                 type="button"
                 onClick={clearFilters}
                 title="Clear filters"
+                aria-label="Clear filters"
                 className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
               >
                 <X className="h-4 w-4" />
@@ -211,7 +365,7 @@ export default function IssuesPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={loadIssues}
+            onClick={() => loadIssues({ showFeedback: true })}
             className="inline-flex items-center gap-1.5 self-start rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 sm:self-auto"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -226,66 +380,43 @@ export default function IssuesPage() {
         <div className="divide-y divide-slate-100 md:hidden">
           {loading ? (
             Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="space-y-2 p-4">
+              <div key={idx} className="space-y-2 p-4" aria-hidden="true">
                 <div className="h-4 w-24 animate-pulse rounded bg-slate-100" />
                 <div className="h-5 w-full animate-pulse rounded bg-slate-100" />
                 <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
               </div>
             ))
           ) : issues.length === 0 ? (
-            <div className="px-4 py-12 text-center text-slate-500">
-              <p className="font-medium text-slate-700">No matching issues found</p>
-              <p className="mt-1 text-xs text-slate-500">
-                {hasActiveFilters
-                  ? 'Try adjusting your search query or filters.'
-                  : 'Report a new bug to get started.'}
-              </p>
+            <div className="p-4">
+              <EmptyState
+                compact
+                icon={Search}
+                title="No matching issues found"
+                description={
+                  hasActiveFilters
+                    ? 'Try adjusting your search query or filters.'
+                    : 'Report a new bug to get started.'
+                }
+                action={
+                  hasActiveFilters ? (
+                    <button
+                      type="button"
+                      onClick={clearFilters}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Clear filters
+                    </button>
+                  ) : null
+                }
+              />
             </div>
           ) : (
             issues.map((issue) => (
-              <div key={issue.id} className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <Link
-                      to={`/issues/${issue.id}`}
-                      className="font-mono text-xs font-semibold text-blue-600 hover:underline"
-                    >
-                      {formatTicketKey(issue)}
-                    </Link>
-                    <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
-                      <Link to={`/issues/${issue.id}`} className="hover:text-blue-600">
-                        {issue.title}
-                      </Link>
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIssue(issue)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    <span>View</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <SeverityBadge
-                    severity={issue.severity}
-                    display={issue.severity_display}
-                  />
-                  <PriorityBadge
-                    priority={issue.priority}
-                    display={issue.priority_display}
-                  />
-                  <StatusBadge status={issue.status} display={issue.status_display} />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                  <span>Module: {issue.module || '—'}</span>
-                  <span>Assignee: {formatAssignee(issue)}</span>
-                  <span>{formatDate(issue.created_at)}</span>
-                </div>
-              </div>
+              <IssueMobileCard
+                key={issue.id}
+                issue={issue}
+                onSelect={handleSelectIssue}
+              />
             ))
           )}
         </div>
@@ -308,78 +439,39 @@ export default function IssuesPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {loading ? (
-                Array.from({ length: 5 }).map((_, idx) => (
-                  <tr key={idx}>
-                    <td colSpan={9} className="px-5 py-4">
-                      <div className="h-6 animate-pulse rounded bg-slate-100" />
-                    </td>
-                  </tr>
-                ))
+                <TableRowsSkeleton rows={5} colSpan={9} />
               ) : issues.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-5 py-14 text-center text-slate-500">
-                    <p className="font-medium text-slate-700">No matching issues found</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {hasActiveFilters
-                        ? 'Try adjusting your search query or filters.'
-                        : 'Report a new bug to get started.'}
-                    </p>
+                  <td colSpan={9} className="p-6">
+                    <EmptyState
+                      icon={Search}
+                      title="No matching issues found"
+                      description={
+                        hasActiveFilters
+                          ? 'Try adjusting your search query or filters.'
+                          : 'Report a new bug to get started.'
+                      }
+                      action={
+                        hasActiveFilters ? (
+                          <button
+                            type="button"
+                            onClick={clearFilters}
+                            className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Clear filters
+                          </button>
+                        ) : null
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
                 issues.map((issue) => (
-                  <tr key={issue.id} className="transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-5 py-4 font-mono text-xs font-semibold text-slate-600">
-                      <Link to={`/issues/${issue.id}`} className="text-blue-600 hover:underline">
-                        {formatTicketKey(issue)}
-                      </Link>
-                    </td>
-                    <td className="px-5 py-4 min-w-[220px]">
-                      <Link
-                        to={`/issues/${issue.id}`}
-                        className="text-left font-medium text-slate-900 hover:text-blue-600"
-                      >
-                        {issue.title}
-                      </Link>
-                      {issue.project_name && (
-                        <p className="mt-0.5 text-xs text-slate-500">{issue.project_name}</p>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-600">
-                      {issue.module || '—'}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <SeverityBadge
-                        severity={issue.severity}
-                        display={issue.severity_display}
-                      />
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <PriorityBadge
-                        priority={issue.priority}
-                        display={issue.priority_display}
-                      />
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4">
-                      <StatusBadge status={issue.status} display={issue.status_display} />
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-xs font-medium text-slate-700">
-                      {formatAssignee(issue)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
-                      {formatDate(issue.created_at)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedIssue(issue)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>View</span>
-                      </button>
-                    </td>
-                  </tr>
+                  <IssueTableRow
+                    key={issue.id}
+                    issue={issue}
+                    onSelect={handleSelectIssue}
+                  />
                 ))
               )}
             </tbody>

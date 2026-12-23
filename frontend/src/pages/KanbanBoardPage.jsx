@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Calendar,
-  CheckCircle2,
+  Columns3,
   Layers,
   PlusCircle,
   RefreshCw,
@@ -17,20 +17,96 @@ import { getAllIssues, getAssignableUsers, getProjects, patchIssue } from '../ap
 import { getSprintState } from '../api/sprints';
 import { PriorityBadge, SeverityBadge } from '../components/Badges';
 import DataModeBanner from '../components/DataModeBanner';
+import EmptyState from '../components/EmptyState';
 import UserAvatar, { getPersonDisplayName } from '../components/UserAvatar';
 import { ISSUE_PRIORITIES, ISSUE_STATUSES, formatLabel } from '../constants/issueOptions';
 import { KANBAN_COLUMNS } from '../constants/workflow';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import useDebounce from '../hooks/useDebounce';
 
 function formatTicketKey(issue) {
   return issue.project_key ? `${issue.project_key}-${issue.id}` : `#${issue.id}`;
 }
 
+const KanbanCard = memo(function KanbanCard({
+  issue,
+  isUpdating,
+  onDragStart,
+  onMoveCard,
+}) {
+  return (
+    <article
+      draggable
+      onDragStart={(e) => onDragStart(e, issue.id)}
+      className={`cursor-grab rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-all hover:border-blue-300 hover:shadow active:cursor-grabbing ${
+        isUpdating ? 'opacity-60' : ''
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          to={`/issues/${issue.id}`}
+          className="font-mono text-xs font-bold text-blue-600 hover:underline"
+        >
+          {formatTicketKey(issue)}
+        </Link>
+        <div className="flex items-center gap-1.5">
+          {issue.is_duplicate && (
+            <span
+              title="Marked as duplicate"
+              className="inline-flex items-center gap-0.5 rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700"
+            >
+              <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+              Dup
+            </span>
+          )}
+          {issue.module && (
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+              {issue.module}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <Link
+        to={`/issues/${issue.id}`}
+        className="mt-2 block line-clamp-2 text-sm font-semibold text-slate-900 hover:text-blue-600"
+      >
+        {issue.title}
+      </Link>
+
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <PriorityBadge priority={issue.priority} display={issue.priority_display} />
+        <SeverityBadge severity={issue.severity} display={issue.severity_display} />
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+        <UserAvatar user={issue.assignee_detail} size="xs" showName />
+
+        <select
+          aria-label={`Change status for ${formatTicketKey(issue)}`}
+          value={issue.status}
+          disabled={isUpdating}
+          onChange={(e) => onMoveCard(issue, e.target.value)}
+          className="max-w-[110px] rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+        >
+          {KANBAN_COLUMNS.map((opt) => (
+            <option key={opt.status} value={opt.status}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </article>
+  );
+});
+
 /**
- * Interactive Sprint Kanban Board (Milestone 2 - Feature 6)
+ * Interactive Sprint Kanban Board
  */
 export default function KanbanBoardPage() {
   const { user, isDemoMode } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [issues, setIssues] = useState([]);
@@ -38,8 +114,11 @@ export default function KanbanBoardPage() {
   const [teamUsers, setTeamUsers] = useState([]);
   const [sprintState, setSprintState] = useState({ sprints: [], assignments: {} });
 
-  const [selectedSprintId, setSelectedSprintId] = useState(searchParams.get('sprint') || 'ACTIVE');
+  const [selectedSprintId, setSelectedSprintId] = useState(
+    searchParams.get('sprint') || 'ACTIVE'
+  );
   const [searchText, setSearchText] = useState('');
+  const debouncedSearch = useDebounce(searchText, 250);
   const [projectFilter, setProjectFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState('');
@@ -47,35 +126,43 @@ export default function KanbanBoardPage() {
   const [loading, setLoading] = useState(true);
   const [isMockData, setIsMockData] = useState(isDemoMode);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [dragOverColumn, setDragOverColumn] = useState(null);
   const [updatingIssueId, setUpdatingIssueId] = useState(null);
 
-  const loadBoard = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [issuesRes, projectsRes, usersRes] = await Promise.all([
-        getAllIssues({ isDemoMode }),
-        getProjects({ isDemoMode }),
-        getAssignableUsers({ isDemoMode }),
-      ]);
+  const loadBoard = useCallback(
+    async ({ showFeedback = false } = {}) => {
+      setLoading(true);
+      setError('');
+      try {
+        const [issuesRes, projectsRes, usersRes] = await Promise.all([
+          getAllIssues({ isDemoMode }),
+          getProjects({ isDemoMode }),
+          getAssignableUsers({ isDemoMode }),
+        ]);
 
-      const loadedIssues = issuesRes.data || [];
-      setIssues(loadedIssues);
-      setProjects(projectsRes.data || []);
-      setTeamUsers(usersRes.data || []);
-      setIsMockData(Boolean(issuesRes.isMock || projectsRes.isMock));
+        const loadedIssues = issuesRes.data || [];
+        setIssues(loadedIssues);
+        setProjects(projectsRes.data || []);
+        setTeamUsers(usersRes.data || []);
+        setIsMockData(Boolean(issuesRes.isMock || projectsRes.isMock));
 
-      const nextSprintState = getSprintState(loadedIssues);
-      setSprintState(nextSprintState);
-    } catch (err) {
-      const parsed = extractApiError(err, 'Failed to load Kanban board.');
-      setError(parsed.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [isDemoMode]);
+        const nextSprintState = getSprintState(loadedIssues);
+        setSprintState(nextSprintState);
+        if (showFeedback) {
+          toast.success('Kanban board refreshed.');
+        }
+      } catch (err) {
+        const parsed = extractApiError(err, 'Failed to load Kanban board.');
+        setError(parsed.message);
+        if (showFeedback) {
+          toast.error(parsed.message);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isDemoMode, toast]
+  );
 
   useEffect(() => {
     loadBoard();
@@ -93,7 +180,7 @@ export default function KanbanBoardPage() {
   }, [selectedSprintId, sprintState.sprints, activeSprint]);
 
   const boardIssues = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return issues.filter((issue) => {
       if (resolvedSprint && selectedSprintId !== 'ALL') {
         if (sprintState.assignments[String(issue.id)] !== resolvedSprint.id) {
@@ -134,7 +221,7 @@ export default function KanbanBoardPage() {
     projectFilter,
     priorityFilter,
     assigneeFilter,
-    searchText,
+    debouncedSearch,
   ]);
 
   const issuesByStatus = useMemo(() => {
@@ -151,82 +238,99 @@ export default function KanbanBoardPage() {
     return grouped;
   }, [boardIssues]);
 
-  const handleMoveCard = async (issue, targetStatus) => {
-    if (!issue || issue.status === targetStatus) return;
-    setError('');
-    setNotice('');
+  const handleMoveCard = useCallback(
+    async (issue, targetStatus) => {
+      if (!issue || issue.status === targetStatus) return;
+      setError('');
 
-    const prevStatus = issue.status;
-    const prevLabel = formatLabel(ISSUE_STATUSES, prevStatus, issue.status_display);
-    const nextLabel = formatLabel(ISSUE_STATUSES, targetStatus, targetStatus);
+      const prevStatus = issue.status;
+      const prevLabel = formatLabel(ISSUE_STATUSES, prevStatus, issue.status_display);
+      const nextLabel = formatLabel(ISSUE_STATUSES, targetStatus, targetStatus);
 
-    // Optimistic update
-    setUpdatingIssueId(issue.id);
-    setIssues((prev) =>
-      prev.map((item) =>
-        item.id === issue.id
-          ? { ...item, status: targetStatus, status_display: nextLabel }
-          : item
-      )
-    );
-
-    try {
-      const res = await patchIssue({
-        isDemoMode,
-        id: issue.id,
-        payload: { status: targetStatus },
-      });
-      if (res.data) {
-        setIssues((prev) =>
-          prev.map((item) => (item.id === issue.id ? res.data : item))
-        );
-      }
-      appendIssueActivity(res.data || issue, {
-        type: 'STATUS_CHANGED',
-        actor: user,
-        summary: `moved ticket on Kanban board to ${nextLabel}`,
-        detail: `${prevLabel} → ${nextLabel}`,
-      });
-      setNotice(`Moved ${formatTicketKey(issue)} to ${nextLabel}.`);
-    } catch (err) {
-      // Revert optimistic move
+      // Optimistic update
+      setUpdatingIssueId(issue.id);
       setIssues((prev) =>
         prev.map((item) =>
           item.id === issue.id
-            ? { ...item, status: prevStatus, status_display: prevLabel }
+            ? { ...item, status: targetStatus, status_display: nextLabel }
             : item
         )
       );
-      const parsed = extractApiError(err, 'Unable to update issue status.');
-      setError(parsed.message);
-    } finally {
-      setUpdatingIssueId(null);
-    }
-  };
 
-  const handleDragStart = (e, issueId) => {
+      try {
+        const res = await patchIssue({
+          isDemoMode,
+          id: issue.id,
+          payload: { status: targetStatus },
+        });
+        if (res.data) {
+          setIssues((prev) =>
+            prev.map((item) => (item.id === issue.id ? res.data : item))
+          );
+        }
+        appendIssueActivity(res.data || issue, {
+          type: 'STATUS_CHANGED',
+          actor: user,
+          summary: `moved ticket on Kanban board to ${nextLabel}`,
+          detail: `${prevLabel} → ${nextLabel}`,
+        });
+        toast.success(`Moved ${formatTicketKey(issue)} to ${nextLabel}.`);
+      } catch (err) {
+        // Revert optimistic move
+        setIssues((prev) =>
+          prev.map((item) =>
+            item.id === issue.id
+              ? { ...item, status: prevStatus, status_display: prevLabel }
+              : item
+          )
+        );
+        const parsed = extractApiError(err, 'Unable to update issue status.');
+        setError(parsed.message);
+        toast.error(parsed.message);
+      } finally {
+        setUpdatingIssueId(null);
+      }
+    },
+    [isDemoMode, toast, user]
+  );
+
+  const handleDragStart = useCallback((e, issueId) => {
     e.dataTransfer.setData('text/plain', String(issueId));
     e.dataTransfer.effectAllowed = 'move';
-  };
+  }, []);
 
-  const handleDropOnColumn = (e, targetStatus) => {
-    e.preventDefault();
-    setDragOverColumn(null);
-    const rawId = e.dataTransfer.getData('text/plain');
-    if (!rawId) return;
-    const droppedIssue = issues.find((i) => String(i.id) === String(rawId));
-    if (droppedIssue) {
-      handleMoveCard(droppedIssue, targetStatus);
-    }
-  };
+  const handleDropOnColumn = useCallback(
+    (e, targetStatus) => {
+      e.preventDefault();
+      setDragOverColumn(null);
+      const rawId = e.dataTransfer.getData('text/plain');
+      if (!rawId) return;
+      const droppedIssue = issues.find((i) => String(i.id) === String(rawId));
+      if (droppedIssue) {
+        handleMoveCard(droppedIssue, targetStatus);
+      }
+    },
+    [issues, handleMoveCard]
+  );
+
+  const clearFilters = useCallback(() => {
+    setSearchText('');
+    setProjectFilter('');
+    setPriorityFilter('');
+    setAssigneeFilter('');
+  }, []);
+
+  const hasActiveFilters = Boolean(
+    searchText.trim() || projectFilter || priorityFilter || assigneeFilter
+  );
 
   const closedCount = (issuesByStatus.get('CLOSED') || []).length;
   const completionPct =
     boardIssues.length > 0 ? Math.round((closedCount / boardIssues.length) * 100) : 0;
 
   return (
-    <div className="space-y-5">
-      <DataModeBanner visible={isMockData} />
+    <div className="space-y-6">
+      <DataModeBanner visible={isMockData} className="" />
 
       {/* Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -263,7 +367,11 @@ export default function KanbanBoardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             aria-label="Select sprint view"
-            value={selectedSprintId === 'ACTIVE' && resolvedSprint ? resolvedSprint.id : selectedSprintId}
+            value={
+              selectedSprintId === 'ACTIVE' && resolvedSprint
+                ? resolvedSprint.id
+                : selectedSprintId
+            }
             onChange={(e) => {
               const val = e.target.value;
               setSelectedSprintId(val);
@@ -293,9 +401,9 @@ export default function KanbanBoardPage() {
 
           <button
             type="button"
-            onClick={loadBoard}
+            onClick={() => loadBoard({ showFeedback: true })}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -320,6 +428,7 @@ export default function KanbanBoardPage() {
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
+              aria-label="Search board cards"
               placeholder="Search cards by key, title, or module..."
               className="block w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
@@ -339,7 +448,7 @@ export default function KanbanBoardPage() {
               ))}
             </select>
           </div>
-          <div className="md:col-span-3">
+          <div className="flex gap-2 md:col-span-3">
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
@@ -353,12 +462,23 @@ export default function KanbanBoardPage() {
                 </option>
               ))}
             </select>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                aria-label="Clear board filters"
+                title="Clear filters"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Quick Assignee Avatar Filter Strip */}
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-          <span className="text-xs font-semibold text-slate-500 mr-1">Assignees:</span>
+          <span className="mr-1 text-xs font-semibold text-slate-500">Assignees:</span>
           <button
             type="button"
             onClick={() => setAssigneeFilter('')}
@@ -372,7 +492,9 @@ export default function KanbanBoardPage() {
           </button>
           <button
             type="button"
-            onClick={() => setAssigneeFilter(assigneeFilter === 'UNASSIGNED' ? '' : 'UNASSIGNED')}
+            onClick={() =>
+              setAssigneeFilter(assigneeFilter === 'UNASSIGNED' ? '' : 'UNASSIGNED')
+            }
             className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
               assigneeFilter === 'UNASSIGNED'
                 ? 'bg-blue-600 text-white'
@@ -402,7 +524,7 @@ export default function KanbanBoardPage() {
         </div>
       </div>
 
-      {/* Feedback Alerts */}
+      {/* Feedback Alert */}
       {error && (
         <div
           role="alert"
@@ -412,151 +534,115 @@ export default function KanbanBoardPage() {
             <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => setError('')} className="text-red-600 hover:text-red-900">
+          <button
+            type="button"
+            onClick={() => setError('')}
+            aria-label="Dismiss error"
+            className="text-red-600 hover:text-red-900"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800"
-        >
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{notice}</span>
-          </div>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-700 hover:text-emerald-950">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Horizontal Scrollable Workflow Columns */}
-      <div className="overflow-x-auto pb-4">
-        <div className="flex gap-4 min-w-max">
-          {KANBAN_COLUMNS.map((col) => {
-            const colIssues = issuesByStatus.get(col.status) || [];
-            const isDragOver = dragOverColumn === col.status;
-
-            return (
-              <div
-                key={col.status}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOverColumn(col.status);
-                }}
-                onDragLeave={() => setDragOverColumn(null)}
-                onDrop={(e) => handleDropOnColumn(e, col.status)}
-                className={`flex w-72 shrink-0 flex-col rounded-xl border border-t-4 bg-slate-100/80 ${
-                  col.headerAccent
-                } ${isDragOver ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200' : 'border-slate-200'}`}
+      {/* Empty Board Filter State */}
+      {!loading && boardIssues.length === 0 ? (
+        <EmptyState
+          icon={Columns3}
+          title="No cards match the current board view"
+          description={
+            hasActiveFilters
+              ? 'Try clearing your search, project, priority, or assignee filters.'
+              : 'Assign issues to this sprint in Sprint Planning or switch to All Issues.'
+          }
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                {/* Column Header */}
-                <div className="flex items-center justify-between border-b border-slate-200/80 bg-white/80 px-3.5 py-3 rounded-t-lg">
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2.5 w-2.5 rounded-full ${col.dotClass}`} />
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      {col.label}
-                    </h2>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${col.badgeClass}`}
-                  >
-                    {colIssues.length}
-                  </span>
-                </div>
+                Clear board filters
+              </button>
+            ) : (
+              <Link
+                to="/backlog"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Go to Sprint Planning</span>
+              </Link>
+            )
+          }
+        />
+      ) : (
+        /* Horizontal Scrollable Workflow Columns */
+        <div className="overflow-x-auto pb-4">
+          <div className="flex min-w-max gap-4">
+            {KANBAN_COLUMNS.map((col) => {
+              const colIssues = issuesByStatus.get(col.status) || [];
+              const isDragOver = dragOverColumn === col.status;
 
-                {/* Cards Stack */}
-                <div className="flex-1 space-y-2.5 p-2.5 min-h-[340px]">
-                  {loading ? (
-                    Array.from({ length: 2 }).map((_, idx) => (
-                      <div key={idx} className="h-28 animate-pulse rounded-xl bg-white" />
-                    ))
-                  ) : colIssues.length === 0 ? (
-                    <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-slate-300/80 px-3 text-center text-xs text-slate-400">
-                      Drop issue here to move to {col.label}
+              return (
+                <div
+                  key={col.status}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverColumn(col.status);
+                  }}
+                  onDragLeave={() => setDragOverColumn(null)}
+                  onDrop={(e) => handleDropOnColumn(e, col.status)}
+                  className={`flex w-72 shrink-0 flex-col rounded-xl border border-t-4 bg-slate-100/80 ${
+                    col.headerAccent
+                  } ${
+                    isDragOver
+                      ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200'
+                      : 'border-slate-200'
+                  }`}
+                >
+                  {/* Column Header */}
+                  <div className="flex items-center justify-between rounded-t-lg border-b border-slate-200/80 bg-white/80 px-3.5 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2.5 w-2.5 rounded-full ${col.dotClass}`} />
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                        {col.label}
+                      </h2>
                     </div>
-                  ) : (
-                    colIssues.map((issue) => (
-                      <article
-                        key={issue.id}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, issue.id)}
-                        className={`rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-all hover:border-blue-300 hover:shadow cursor-grab active:cursor-grabbing ${
-                          updatingIssueId === issue.id ? 'opacity-60' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <Link
-                            to={`/issues/${issue.id}`}
-                            className="font-mono text-xs font-bold text-blue-600 hover:underline"
-                          >
-                            {formatTicketKey(issue)}
-                          </Link>
-                          <div className="flex items-center gap-1.5">
-                            {issue.is_duplicate && (
-                              <span
-                                title="Marked as duplicate"
-                                className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 border border-rose-200"
-                              >
-                                <AlertTriangle className="h-2.5 w-2.5" />
-                                Dup
-                              </span>
-                            )}
-                            {issue.module && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                                {issue.module}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold ${col.badgeClass}`}
+                    >
+                      {colIssues.length}
+                    </span>
+                  </div>
 
-                        <Link
-                          to={`/issues/${issue.id}`}
-                          className="mt-2 block text-sm font-semibold text-slate-900 line-clamp-2 hover:text-blue-600"
-                        >
-                          {issue.title}
-                        </Link>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                          <PriorityBadge
-                            priority={issue.priority}
-                            display={issue.priority_display}
-                          />
-                          <SeverityBadge
-                            severity={issue.severity}
-                            display={issue.severity_display}
-                          />
-                        </div>
-
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                          <UserAvatar user={issue.assignee_detail} size="xs" showName />
-
-                          <select
-                            aria-label={`Change status for ${formatTicketKey(issue)}`}
-                            value={issue.status}
-                            disabled={updatingIssueId === issue.id}
-                            onChange={(e) => handleMoveCard(issue, e.target.value)}
-                            className="max-w-[110px] rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
-                          >
-                            {KANBAN_COLUMNS.map((opt) => (
-                              <option key={opt.status} value={opt.status}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </article>
-                    ))
-                  )}
+                  {/* Cards Stack */}
+                  <div className="min-h-[340px] flex-1 space-y-2.5 p-2.5">
+                    {loading ? (
+                      Array.from({ length: 2 }).map((_, idx) => (
+                        <div key={idx} className="h-28 animate-pulse rounded-xl bg-white" />
+                      ))
+                    ) : colIssues.length === 0 ? (
+                      <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-slate-300/80 px-3 text-center text-xs text-slate-400">
+                        Drop issue here to move to {col.label}
+                      </div>
+                    ) : (
+                      colIssues.map((issue) => (
+                        <KanbanCard
+                          key={issue.id}
+                          issue={issue}
+                          isUpdating={updatingIssueId === issue.id}
+                          onDragStart={handleDragStart}
+                          onMoveCard={handleMoveCard}
+                        />
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

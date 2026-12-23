@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   Bug,
   Columns3,
   Layers,
@@ -13,9 +14,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { RoleBadge } from './Badges';
+import NotificationBell from './NotificationBell';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/issues', label: 'Issues', icon: ListChecks },
   { to: '/backlog', label: 'Sprint Planning', icon: Layers },
   { to: '/board', label: 'Kanban Board', icon: Columns3 },
@@ -104,7 +107,7 @@ export default function Layout() {
         <div className="mb-3 rounded-lg bg-navy-800/80 px-3 py-2.5">
           <p className="text-xs font-medium text-slate-400">Environment</p>
           <p className="mt-0.5 text-xs font-semibold text-slate-200">
-            {isDemoMode ? 'Offline Mock Mode' : 'Milestone 2 Workspace'}
+            {isDemoMode ? 'Offline Mock Mode' : 'Milestone 3 Workspace'}
           </p>
         </div>
         <button
@@ -159,6 +162,7 @@ export default function Layout() {
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
+            <NotificationBell />
             <div className="flex items-center gap-3">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold text-slate-900 leading-tight">
