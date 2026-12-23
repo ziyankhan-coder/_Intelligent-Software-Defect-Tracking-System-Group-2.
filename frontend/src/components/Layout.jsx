@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bug,
   Columns3,
+  GitBranch,
   Layers,
   LayoutDashboard,
   ListChecks,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { to: '/issues', label: 'Issues', icon: ListChecks },
   { to: '/backlog', label: 'Sprint Planning', icon: Layers },
   { to: '/board', label: 'Kanban Board', icon: Columns3 },
+  { to: '/cicd', label: 'CI/CD', icon: GitBranch },
   { to: '/report-bug', label: 'Report New Bug', icon: PlusCircle },
 ];
 

@@ -4,6 +4,7 @@ import Layout from './components/Layout';
 import { ProtectedRoute, PublicOnlyRoute, RootRedirect } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import CicdPage from './pages/CicdPage';
 import BugDetailPage from './pages/BugDetailPage';
 import DashboardPage from './pages/DashboardPage';
 import IssuesPage from './pages/IssuesPage';
@@ -76,6 +77,7 @@ export default function App() {
               <Route path="/bugs/:id" element={<BugDetailPage />} />
               <Route path="/backlog" element={<SprintPlanningPage />} />
               <Route path="/board" element={<KanbanBoardPage />} />
+              <Route path="/cicd" element={<CicdPage />} />
               <Route path="/report-bug" element={<ReportBugPage />} />
             </Route>
 
