@@ -6,11 +6,12 @@ class UserRole(models.TextChoices):
     MANAGER = 'MANAGER', 'Project Manager'
     DEVELOPER = 'DEVELOPER', 'Developer'
     QA = 'QA', 'QA Tester'
+    USER = 'USER', 'User'
 
 class CustomUser(AbstractUser):
     """
     Custom user model supporting Role-Based Access Control (RBAC).
-    Roles: ADMIN, MANAGER, DEVELOPER, QA
+    Roles: ADMIN, MANAGER, DEVELOPER, QA, USER
     """
     role = models.CharField(
         max_length=20,

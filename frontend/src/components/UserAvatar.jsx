@@ -3,6 +3,7 @@ const AVATAR_COLORS = {
   MANAGER: 'bg-indigo-600 text-white',
   DEVELOPER: 'bg-blue-600 text-white',
   QA: 'bg-teal-600 text-white',
+  USER: 'bg-amber-600 text-white',
 };
 
 export function getPersonDisplayName(user) {

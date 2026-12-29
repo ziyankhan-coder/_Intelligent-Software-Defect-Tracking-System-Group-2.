@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { to: '/issues', label: 'Issues', icon: ListChecks },
   { to: '/backlog', label: 'Sprint Planning', icon: Layers },
   { to: '/board', label: 'Kanban Board', icon: Columns3 },
-  { to: '/cicd', label: 'CI/CD', icon: GitBranch },
+  { to: '/cicd', label: 'CI/CD', icon: GitBranch, hiddenForRoles: ['USER'] },
   { to: '/report-bug', label: 'Report New Bug', icon: PlusCircle },
 ];
 
@@ -85,7 +85,7 @@ export default function Layout() {
         <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Workspace
         </p>
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {NAV_ITEMS.filter((item) => !item.hiddenForRoles?.includes(user?.role)).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
