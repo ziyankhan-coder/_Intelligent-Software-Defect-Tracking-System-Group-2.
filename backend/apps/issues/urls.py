@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import (
+    IssueAnalyticsView,
     IssueAssignView,
     IssueDetailView,
     IssueEscalateView,
@@ -12,6 +13,7 @@ from .views import (
 app_name = 'issues'
 
 urlpatterns = [
+    path('analytics/', IssueAnalyticsView.as_view(), name='issue_analytics'),
     path('summary/', IssueSummaryView.as_view(), name='issue_summary'),
     path('', IssueListCreateView.as_view(), name='issue_list_create'),
     path('<int:pk>/', IssueDetailView.as_view(), name='issue_detail'),

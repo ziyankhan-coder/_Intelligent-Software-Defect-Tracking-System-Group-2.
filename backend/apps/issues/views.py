@@ -9,6 +9,9 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
+from datetime import timedelta
+from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from apps.collab.models import ProjectMembershipRole
 from .listing import (
@@ -389,3 +392,97 @@ class IssueEscalateView(APIView):
 
     def patch(self, request, pk):
         return self._handle_escalate(request, pk)
+
+
+class IssueAnalyticsView(APIView):
+    """
+    GET /api/v1/bugs/analytics/[?project=<id>]
+    Real data for the Executive Quality Analytics page: KPI counts, severity
+    distribution, defect categories (module), and a 30-day trend.
+    Same visibility rules as the dashboard summary.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    WINDOW_DAYS = 30
+
+    def get(self, request):
+        user = request.user
+        queryset = Issue.objects.all()
+        if not is_admin_or_manager(user):
+            queryset = queryset.filter(project__members=user)
+        project_id = request.query_params.get('project')
+        if project_id:
+            if not str(project_id).isdigit():
+                return Response({'detail': 'Invalid project.'}, status=status.HTTP_400_BAD_REQUEST)
+            queryset = queryset.filter(project_id=project_id)
+
+        closed = IssueStatus.CLOSED
+        total = queryset.count()
+        resolved = queryset.filter(status=closed).count()
+        open_count = total - resolved
+
+        severity = {
+            key.lower(): 0 for key in ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'TRIVIAL')
+        }
+        for row in queryset.values('severity').annotate(n=Count('id')):
+            severity[str(row['severity']).lower()] = row['n']
+
+        categories = {}
+        for row in queryset.values('module', 'status').annotate(n=Count('id')):
+            name = (row['module'] or '').strip() or 'Uncategorized'
+            entry = categories.setdefault(name, {'category': name, 'open': 0, 'resolved': 0})
+            entry['resolved' if row['status'] == closed else 'open'] += row['n']
+        category_list = sorted(
+            categories.values(), key=lambda c: (-(c['open'] + c['resolved']), c['category'])
+        )
+
+        today = timezone.localdate()
+        start = today - timedelta(days=self.WINDOW_DAYS - 1)
+        reported = {
+            r['d']: r['n'] for r in queryset.filter(created_at__date__gte=start)
+            .annotate(d=TruncDate('created_at')).values('d').annotate(n=Count('id'))
+        }
+        resolved_by_day = {
+            r['d']: r['n'] for r in queryset.filter(resolved_at__date__gte=start)
+            .annotate(d=TruncDate('resolved_at')).values('d').annotate(n=Count('id'))
+        }
+        # Backlog at the start of the window: created earlier and not yet resolved then.
+        backlog = queryset.filter(created_at__date__lt=start).exclude(
+            resolved_at__date__lt=start
+        ).count()
+        trend = []
+        for offset in range(self.WINDOW_DAYS):
+            day = start + timedelta(days=offset)
+            rep, res = reported.get(day, 0), resolved_by_day.get(day, 0)
+            backlog = max(0, backlog + rep - res)
+            trend.append({
+                'date': day.isoformat(),
+                'label': day.strftime('%b %d').replace(' 0', ' '),
+                'reported': rep,
+                'resolved': res,
+                'netOpen': backlog,
+            })
+        reported_30 = sum(d['reported'] for d in trend)
+        resolved_30 = sum(d['resolved'] for d in trend)
+
+        durations = [
+            (resolved_at - created_at).total_seconds() / 3600
+            for created_at, resolved_at in queryset.filter(
+                status=closed, resolved_at__isnull=False
+            ).values_list('created_at', 'resolved_at')
+        ]
+        avg_hours = round(sum(durations) / len(durations), 1) if durations else 0
+
+        return Response({
+            'kpis': {
+                'totalDefects': total,
+                'openDefects': open_count,
+                'resolvedDefects': resolved,
+                'criticalCount': queryset.exclude(status=closed).filter(severity='CRITICAL').count(),
+                'resolutionRate30d': min(100, round(resolved_30 / reported_30 * 100)) if reported_30 else 0,
+                'avgResolutionHours': avg_hours,
+            },
+            'severityDistribution': severity,
+            'categories': category_list,
+            'trend30d': trend,
+            'generatedAt': timezone.now().isoformat(),
+        })
