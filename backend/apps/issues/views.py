@@ -20,6 +20,7 @@ from .listing import (
 from .models import Issue, IssuePriority, IssueStatus
 from .permissions import (
     IssueRBACPermission,
+    has_broad_issue_access,
     get_project_membership_role,
     is_admin_or_manager,
 )
@@ -49,7 +50,7 @@ def _can_modify_assignment(user, issue):
     role = get_project_membership_role(user, issue.project)
     if role is None or role == ProjectMembershipRole.VIEWER:
         return False
-    if getattr(user, 'role', '') == 'QA' or role == ProjectMembershipRole.LEAD:
+    if has_broad_issue_access(user) or role == ProjectMembershipRole.LEAD:
         return True
     return issue.reporter_id == user.id or issue.assignee_id == user.id or issue.assignee_id is None
 

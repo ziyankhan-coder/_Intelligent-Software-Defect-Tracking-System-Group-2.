@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
-import { ProtectedRoute, PublicOnlyRoute, RootRedirect } from './components/ProtectedRoute';
+import { ProtectedRoute, PublicOnlyRoute, RoleRestrictedRoute, RootRedirect } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import CicdPage from './pages/CicdPage';
@@ -77,7 +77,14 @@ export default function App() {
               <Route path="/bugs/:id" element={<BugDetailPage />} />
               <Route path="/backlog" element={<SprintPlanningPage />} />
               <Route path="/board" element={<KanbanBoardPage />} />
-              <Route path="/cicd" element={<CicdPage />} />
+              <Route
+                path="/cicd"
+                element={
+                  <RoleRestrictedRoute deny={['USER']}>
+                    <CicdPage />
+                  </RoleRestrictedRoute>
+                }
+              />
               <Route path="/report-bug" element={<ReportBugPage />} />
             </Route>
 

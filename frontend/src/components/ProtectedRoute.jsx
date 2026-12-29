@@ -27,6 +27,21 @@ export function ProtectedRoute({ children }) {
   return children;
 }
 
+/** Sends users whose role is in `deny` back to the dashboard (e.g. the CI/CD page for the USER role). */
+export function RoleRestrictedRoute({ deny = [], children }) {
+  const { user, initializing } = useAuth();
+
+  if (initializing) {
+    return <SessionLoadingScreen />;
+  }
+
+  if (deny.includes(user?.role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+}
+
 export function PublicOnlyRoute({ children }) {
   const { isAuthenticated, initializing } = useAuth();
 

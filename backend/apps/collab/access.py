@@ -30,13 +30,13 @@ def can_contribute(user, project):
 
 
 def can_triage(user, project):
-    """Merge duplicates: Admins/Managers, project Leads and QA testers who belong to the project."""
+    """Merge duplicates: Admins/Managers, project Leads, QA testers and Users who belong to the project."""
     if is_admin_or_manager(user):
         return True
     role = get_project_membership_role(user, project)
     if role is None or role == ProjectMembershipRole.VIEWER:
         return False
-    return role == ProjectMembershipRole.LEAD or getattr(user, 'role', '') == UserRole.QA
+    return role == ProjectMembershipRole.LEAD or getattr(user, 'role', '') in (UserRole.QA, UserRole.USER)
 
 
 def can_manage_project(user, project):

@@ -1,6 +1,7 @@
 export const USER_ROLES = [
   { value: 'DEVELOPER', label: 'Developer' },
   { value: 'QA', label: 'QA Tester' },
+  { value: 'USER', label: 'User' },
   { value: 'MANAGER', label: 'Project Manager' },
   { value: 'ADMIN', label: 'Admin' },
 ];
@@ -10,6 +11,7 @@ export const ROLE_BADGE_STYLES = {
   MANAGER: 'bg-indigo-100 text-indigo-800 border-indigo-200',
   DEVELOPER: 'bg-blue-100 text-blue-800 border-blue-200',
   QA: 'bg-teal-100 text-teal-800 border-teal-200',
+  USER: 'bg-amber-100 text-amber-800 border-amber-200',
 };
 
 export const ISSUE_STATUSES = [

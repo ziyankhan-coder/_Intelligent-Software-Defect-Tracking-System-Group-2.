@@ -55,15 +55,17 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop('password_confirm')
         password = validated_data.pop('password')
-        # D-01: Public registration always creates DEVELOPER role, ignoring any self-assigned role
-        validated_data.pop('role', None)
+        # D-01: Public registration never grants ADMIN/MANAGER/QA. Only DEVELOPER (default)
+        # or USER may be chosen; any other self-assigned role is ignored.
+        requested_role = validated_data.pop('role', None)
+        role = UserRole.USER if requested_role == UserRole.USER else UserRole.DEVELOPER
         user = User.objects.create_user(
             username=validated_data['username'],
             email=validated_data['email'],
             password=password,
             first_name=validated_data.get('first_name', ''),
             last_name=validated_data.get('last_name', ''),
-            role=UserRole.DEVELOPER,
+            role=role,
             department=validated_data.get('department', '')
         )
         return user

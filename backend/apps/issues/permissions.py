@@ -21,6 +21,11 @@ def is_admin_or_manager(user):
     )
 
 
+def has_broad_issue_access(user):
+    """QA testers and the general 'USER' role may work on any issue in their projects."""
+    return getattr(user, 'role', '') in (UserRole.QA, UserRole.USER)
+
+
 def get_project_membership_role(user, project):
     """Return the user's membership role in the project, or None if not a member."""
     if not (user and user.is_authenticated and project):
@@ -82,8 +87,8 @@ class IssueRBACPermission(permissions.BasePermission):
             self.message = "Developers cannot close issues. Only QA Testers, Managers, or Admins can close issues."
             return False
 
-        # QA Testers and Project Leads can update any issue in their project
-        if getattr(user, 'role', '') == UserRole.QA or membership_role == ProjectMembershipRole.LEAD:
+        # QA Testers, Users and Project Leads can update any issue in their project
+        if has_broad_issue_access(user) or membership_role == ProjectMembershipRole.LEAD:
             return True
 
         # Developers can modify issues they reported, are assigned to, or unassigned issues
